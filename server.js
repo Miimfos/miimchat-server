@@ -36,23 +36,32 @@ Match the user's language. Use clear formatting with headings, bullets and code 
 
 async function callAI(messages) {
   if (GEMINI_API_KEY) {
-    const model = AI_MODEL || "gemini-3.8-flash";
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: messages.map((m) => ({
-            role: m.role === "assistant" ? "model" : "user",
-            parts: [{ text: m.content }],
-          })),
-        }),
+    const models = AI_MODEL ? [AI_MODEL] : ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
+    for (const model of models) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: SYSTEM }] },
+              contents: messages.map((m) => ({
+                role: m.role === "assistant" ? "model" : "user",
+                parts: [{ text: m.content }],
+              })),
+            }),
+          }
+        );
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("");
+        if (text) return text;
+        console.error("Gemini model failed:", model, res.status, JSON.stringify(data).slice(0, 300));
+      } catch (err) {
+        console.error("Gemini model error:", model, err.message);
       }
-    );
-    const data = await res.json();
-    return data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "Sorry, I could not generate a reply. Please try again.";
+    }
+    return "Sorry, I could not generate a reply. Please try again.";
   }
   const key = GROQ_API_KEY || OPENAI_API_KEY;
   if (key) {
