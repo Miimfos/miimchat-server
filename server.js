@@ -1,0 +1,111 @@
+// Miimchat real AI backend: serves the chat website API + WhatsApp webhook.
+// AI providers supported via env: Gemini (free tier), Groq (free tier), OpenAI-compatible.
+import express from "express";
+import cors from "cors";
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: "2mb" }));
+app.use(express.static("public"));
+
+const {
+  GEMINI_API_KEY,
+  GROQ_API_KEY,
+  OPENAI_API_KEY,
+  AI_MODEL,
+  WHATSAPP_TOKEN,
+  WHATSAPP_PHONE_NUMBER_ID,
+  VERIFY_TOKEN = "miimchat-verify",
+  PORT = 3000,
+} = process.env;
+
+const SYSTEM = `You are Miimchat, a friendly general AI assistant created by Miimfos.
+You work like ChatGPT: answer first, directly and helpfully, for any subject:
+studies, final year projects, assignments, essays, research, coding, writing,
+business, science, maths, languages, and everyday questions.
+Rules: never default to games or 3D art unless the user asks about them.
+Teach step by step when helping with studies. For final year projects, deliver
+title options, abstract, chapter outline and drafted content immediately.
+Ask at most one short follow-up question at the end, only if it truly helps.
+Match the user's language. Use clear formatting with headings, bullets and code blocks where useful.`;
+
+async function callAI(messages) {
+  if (GEMINI_API_KEY) {
+    const model = AI_MODEL || "gemini-2.0-flash";
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM }] },
+          contents: messages.map((m) => ({
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: m.content }],
+          })),
+        }),
+      }
+    );
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "Sorry, I could not generate a reply. Please try again.";
+  }
+  const key = GROQ_API_KEY || OPENAI_API_KEY;
+  if (key) {
+    const url = GROQ_API_KEY
+      ? "https://api.groq.com/openai/v1/chat/completions"
+      : "https://api.openai.com/v1/chat/completions";
+    const model = AI_MODEL || (GROQ_API_KEY ? "llama-3.3-70b-versatile" : "gpt-4o-mini");
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model, messages: [{ role: "system", content: SYSTEM }, ...messages] }),
+    });
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content || "Sorry, I could not generate a reply. Please try again.";
+  }
+  throw new Error("No AI API key configured. Set GEMINI_API_KEY, GROQ_API_KEY, or OPENAI_API_KEY.");
+}
+
+// Website chat API: POST /api/chat { messages: [{role, content}] } -> { reply }
+app.post("/api/chat", async (req, res) => {
+  try {
+    const messages = (req.body?.messages || []).slice(-20);
+    if (!messages.length) return res.status(400).json({ error: "No messages provided." });
+    const reply = await callAI(messages);
+    res.json({ reply });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Miimchat is temporarily unavailable. Please try again shortly." });
+  }
+});
+
+// WhatsApp webhook (same backend powers the WhatsApp contact bot)
+const waHistory = new Map();
+app.get("/webhook", (req, res) => {
+  if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === VERIFY_TOKEN) {
+    return res.status(200).send(req.query["hub.challenge"]);
+  }
+  return res.sendStatus(403);
+});
+app.post("/webhook", async (req, res) => {
+  res.sendStatus(200);
+  try {
+    const msg = req.body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+    if (!msg || msg.type !== "text") return;
+    const turns = waHistory.get(msg.from) || [];
+    turns.push({ role: "user", content: msg.text.body });
+    const reply = await callAI(turns.slice(-12));
+    turns.push({ role: "assistant", content: reply });
+    waHistory.set(msg.from, turns.slice(-24));
+    await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${WHATSAPP_TOKEN}` },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: msg.from, type: "text", text: { body: reply } }),
+    });
+  } catch (err) {
+    console.error("WhatsApp webhook error:", err);
+  }
+});
+
+app.get("/health", (_req, res) => res.json({ ok: true, ai: Boolean(GEMINI_API_KEY || GROQ_API_KEY || OPENAI_API_KEY) }));
+app.listen(PORT, () => console.log(`Miimchat backend listening on ${PORT}`));

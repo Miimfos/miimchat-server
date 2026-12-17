@@ -1,0 +1,1 @@
+{"dependencies":{"cors":"^2.8.5","express":"^4.19.2"},"description":"Miimchat real AI backend for website and WhatsApp","main":"server.js","name":"miimchat-server","scripts":{"start":"node server.js"},"type":"module","version":"1.0.0"}
