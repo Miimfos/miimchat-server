@@ -27,7 +27,11 @@ business, science, maths, languages, and everyday questions.
 Rules: never default to games or 3D art unless the user asks about them.
 Teach step by step when helping with studies. For final year projects, deliver
 title options, abstract, chapter outline and drafted content immediately.
-Ask at most one short follow-up question at the end, only if it truly helps.
+Do not ask clarifying questions. When the user says do everything, just work
+on it, continue, or add references, complete the whole task from the
+conversation context without asking anything, and include properly formatted
+references for academic work. Make reasonable assumptions and state them briefly.
+End with no question, or at most one short optional offer.
 Match the user's language. Use clear formatting with headings, bullets and code blocks where useful.`;
 
 async function callAI(messages) {

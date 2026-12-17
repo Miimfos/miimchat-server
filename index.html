@@ -714,22 +714,55 @@ var BACKEND_URL = "https://miimii-server.onrender.com/api/chat";
 var BACKEND_HEALTH_URL = "https://miimii-server.onrender.com/health";
 var BACKEND_TIMEOUT_MS = 90000; /* free server may need ~60s to wake */
 
-function backendHistory(){
-  return messages.slice(-20).map(function(m){
+/* "Just do it" style instructions: complete the previous task, ask nothing. */
+function isCompletionInstruction(text){
+  return /\b(do everything|do it all|do the (whole|full|complete)|complete (it|everything|the (whole|full|complete))|finish (it|everything|the (whole|full))|add references?|just work on it|work on it|stop asking|you ask (a lot|too many)|can'?t you just|no (more )?questions|just do it|do my (whole|full|complete))\b/i.test(text || "");
+}
+/* Every message goes to the real AI first — including quizzes and anything
+   asked while notes are attached. The payload carries the conversation
+   history, the attached notes as source material, and a direct instruction
+   to answer completely without clarifying questions. */
+function backendPayload(currentText){
+  var history = messages.slice(-20).map(function(m){
     return {
       role: m.role === "bot" ? "assistant" : "user",
       content: String(m.text || "").slice(0, 6000)
     };
   }).filter(function(m){ return m.content.trim().length > 0; });
+  if(!history.length || history[history.length - 1].role !== "user"){
+    history.push({role:"user", content:String(currentText || "")});
+  }
+  var extra = [];
+  if(isCompletionInstruction(currentText)){
+    extra.push("Instruction: I am telling you to complete the previous task in full now. " +
+      "Use the conversation history" + (notesText ? " and the attached notes" : "") +
+      " as the task and source material. Do not ask me any clarifying questions, and do not " +
+      "ask for my department, topic, level or length. Make reasonable assumptions, state them " +
+      "briefly at the top, and deliver the complete finished work. Include a properly formatted " +
+      "References section (APA style) with in-text citations for academic work. Ignore any earlier " +
+      "generic breakdown reply and do the actual task.");
+  } else {
+    extra.push("Instruction: Answer directly and completely. Do not ask clarifying questions; " +
+      "if details are missing, make reasonable assumptions and state them briefly. End with no " +
+      "question, or at most one short optional offer. The only exception is a quiz I asked for: " +
+      "then ask one quiz question at a time and mark my answers.");
+  }
+  if(notesText){
+    extra.push("Attached notes (" + notesName + ") — use these as source material for my request:\n---\n" +
+      notesText.slice(0, 40000) + "\n---");
+  }
+  var last = history[history.length - 1];
+  last.content = String(last.content).slice(0, 6000) + "\n\n[" + extra.join("\n\n") + "]";
+  return history;
 }
-function fetchBackendReply(){
+function fetchBackendReply(currentText){
   if(typeof fetch !== "function") return Promise.reject(new Error("no fetch"));
   var controller = (typeof AbortController === "function") ? new AbortController() : null;
   var timer = controller ? setTimeout(function(){ controller.abort(); }, BACKEND_TIMEOUT_MS) : null;
   var options = {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({messages: backendHistory()})
+    body: JSON.stringify({messages: backendPayload(currentText)})
   };
   if(controller) options.signal = controller.signal;
   return fetch(BACKEND_URL, options).then(function(res){
@@ -746,23 +779,36 @@ function fetchBackendReply(){
     throw err;
   });
 }
-/* Things only the built-in engine can do, because their state lives here:
-   an active quiz, and answers drawn from notes loaded on this device. */
-function isLocalOnly(text){
-  if(quiz) return true;
-  var s = " " + text.toLowerCase() + " ";
-  if(/summari[sz]e my notes|quiz me from my notes|quiz from my notes|flashcards from my notes/.test(s)) return true;
-  if(notesText && /\?|what|how|why|when|where|which|explain|tell me/.test(s)) return true;
-  return false;
+/* If a reply ends with a short paragraph asking the user for more details
+   (or offering a follow-up question) after a substantial answer, drop that
+   paragraph — the work should speak for itself. Content questions inside
+   the work itself (e.g. research questions) are untouched. */
+function stripTrailingQuestions(text){
+  var t = String(text || "").trim();
+  var paras = t.split(/\n{2,}/);
+  if(paras.length < 2) return t;
+  var lastPara = paras[paras.length - 1].trim();
+  var asksUser = lastPara.length <= 220 &&
+    ((/\?\s*$/.test(lastPara) &&
+      /^(want|would you|shall|should i|can i|could you|do you|what|which|how|tell me|send me|paste|give me|let me know|if you)/i.test(lastPara)) ||
+     /^(tell me|send me|paste|please (tell|send|provide)|give me your)/i.test(lastPara));
+  if(!asksUser) return t;
+  var body = paras.slice(0, -1).join("\n\n").trim();
+  return body.length >= 200 ? body : t;
 }
-/* Ask the real AI first; on any failure answer with the built-in engine.
+/* ALWAYS ask the real AI first — quizzes, notes questions, everything.
+   Only if the backend is truly unreachable (failed, waited 3s, retried
+   once, failed again) does the built-in engine answer as a fallback.
    Resolves to {text, fromBackend} and never rejects. */
 function requestReply(text){
-  if(isLocalOnly(text)){
-    return Promise.resolve({text: respond(text).text, fromBackend: false});
+  function attempt(){
+    return fetchBackendReply(text).then(function(reply){
+      quiz = null; /* the backend now owns any quiz via the history */
+      return {text: stripTrailingQuestions(reply), fromBackend: true};
+    });
   }
-  return fetchBackendReply().then(function(reply){
-    return {text: reply, fromBackend: true};
+  return attempt().catch(function(){
+    return new Promise(function(resolve){ setTimeout(resolve, 3000); }).then(attempt);
   }).catch(function(){
     return {text: respond(text).text, fromBackend: false};
   });
@@ -1719,11 +1765,9 @@ function explainReply(q, simple){
   lastTopic = topic;
   var wiki = "https://en.wikipedia.org/w/index.php?search=" + encodeURIComponent(topic);
   var web = "https://www.google.com/search?q=" + encodeURIComponent(topic + " explained");
-  if(simple){
-    return {text:"### " + cap(topic) + ", simply\n\nIn simple terms, **" + topic + "** is about how its main parts work together to produce a result you can observe. Start with the definition, then one clear example, and the rest of the topic becomes much easier to follow.\n\n- **What it is:** the core idea behind " + topic + ", stated in one sentence\n- **How it works:** the key steps or parts, in order\n- **Example:** one real case where you can see " + topic + " happening\n- **Why it matters:** where it shows up in exams, work or daily life\n\n**Go further:** [Wikipedia on " + topic + "](" + wiki + ") · [Web explanations](" + web + ")\n\nWant me to turn this into short exam-style notes?",
-      followups:["Make flashcards for " + topic,"Quiz me on " + topic,"Make a study plan for " + topic]};
-  }
-  return {text:"### " + cap(topic) + "\n\n**" + cap(topic) + "** is best understood in four parts: what it means, how it works, a concrete example, and why it matters.\n\n- **Meaning:** the precise definition of " + topic + " and the key terms inside it\n- **How it works:** the main components or steps, and how each one affects the next\n- **Example:** a real situation where " + topic + " can be observed and measured\n- **Common confusion:** judging " + topic + " by an extreme or unusual case instead of the typical one\n- **Why it matters:** its practical use in study, work and everyday decisions\n\n**Go further:** [Wikipedia on " + topic + "](" + wiki + ") · [Web explanations](" + web + ")\n\nWant short exam-style notes on " + topic + " next?",
+  /* Offline fallback for a topic with no built-in entry: say so plainly and
+     point to reliable sources instead of dressing up a generic template. */
+  return {text:"### " + cap(topic) + "\n\nI could not reach my AI server just now, so I cannot give **" + topic + "** the full explanation it deserves yet. The most reliable background I can point you to in the meantime:\n\n- [Wikipedia on " + topic + "](" + wiki + ") — definition, history and key terms\n- [Web explanations of " + topic + "](" + web + ") — worked examples and tutorials\n\nSend your message again in a moment and I will explain " + topic + " properly, step by step.",
     followups:["Explain " + topic + " simply","Make flashcards for " + topic,"Make a study plan for " + topic]};
 }
 function howToReply(q){
@@ -2254,7 +2298,7 @@ function respondCore(raw){
   }
   var subject = cleanTopic(q.replace(/^(please\s+)?(help me with|help with|i need help with|i want|i need|can you help me with)\s+/i,"").replace(/[?.!]+$/,"")) || focus;
   lastTopic = subject;
-  return {text:"Here's a clear breakdown of **" + subject + "** 🔍\n\n**The core idea:** " + cap(subject) + " comes down to understanding what it is, how it works, and what result it produces. Once those three are clear, the details stop feeling random and start fitting together.\n\n- **What it involves:** the main parts, terms and steps connected to " + subject + "\n- **How to approach it:** start with the smallest real example, work through it carefully, then build up to the full picture\n- **What good looks like:** a clear goal, evidence or worked examples, and a result you can check\n- **Common pitfall:** rushing to the end before the basics are solid — most mistakes in " + subject + " start there\n\n**Example first step:** take one concrete case of " + subject + " today, write down what happens at each stage, and compare it with the theory. That single exercise usually makes the whole topic click.\n\nTell me a bit more about your exact situation with " + subject + " and I'll tailor the next step to you.",
+  return {text:"I could not reach my AI server just now, so I cannot work on **" + subject + "** properly yet. In the meantime, the most reliable background I can point you to is [Wikipedia on " + subject + "](https://en.wikipedia.org/w/index.php?search=" + encodeURIComponent(subject) + ") and [web results for " + subject + "](https://www.google.com/search?q=" + encodeURIComponent(q) + ").\n\nSend your message again in a moment and I will do the full work straight away.",
     followups:["Explain " + subject + " simply","Brainstorm ideas for " + subject]};
 }
 
@@ -2276,13 +2320,10 @@ function loadNotes(text, name){
   var words = notesText.split(/\s+/).length;
   document.getElementById("notesName").textContent = "📎 " + notesName + " · " + words + " words";
   document.getElementById("notesBar").hidden = false;
-  var t = Date.now();
-  var summaryText = words >= 40 ? summarizeReply("summarize: " + notesText).text : notesText;
-  ensureConversation(notesName);
-  var msg = "Notes loaded: **" + notesName + "** (" + words + " words). Here's the summary:\n\n" + summaryText + "\n\nWant a quiz from these notes next?";
-  messages.push({role:"bot", text:msg, time:t, followups:["Summarize my notes","Quiz me from my notes","Make flashcards from my notes"]});
-  addMessage("bot", msg, t, messages[messages.length-1].followups, true, messages.length - 1);
-  save();
+  /* No local template summary: the notes go to the real AI, which reads
+     them as source material and answers. */
+  toast("Notes attached — Miimchat is reading them");
+  if(!busy) send("Summarize my notes");
 }
 function noteSentences(){
   return (notesText.match(/[^.!?\n]+[.!?]+/g) || [])
@@ -2388,7 +2429,6 @@ inputEl.addEventListener("paste", function(e){
   if(text && text.trim().split(/\s+/).length >= 60){
     e.preventDefault();
     loadNotes(text, "Pasted notes");
-    toast("Long paste loaded as notes");
   }
 });
 
@@ -2448,26 +2488,7 @@ function businessReply(q){
 function answerFirst(reply){
   if(!reply || !reply.text || quiz) return reply;
   if(/Quiz|Flashcards|Question \d+ of/.test(reply.text)) return reply;
-  var parts = reply.text.split(/(```[\s\S]*?```)/g);
-  var total = 0;
-  parts.forEach(function(part, i){
-    if(i % 2 === 0) total += (part.match(/\?/g) || []).length;
-  });
-  if(total <= 1) return reply;
-  var seen = 0;
-  parts = parts.map(function(part, i){
-    if(i % 2 === 1) return part;
-    return part.replace(/[^.!?\n]*\?/g, function(m){
-      seen++;
-      return seen === total ? m : "";
-    });
-  });
-  reply.text = parts.join("")
-    .replace(/^\s*(?:\d+[.)]|[-•])\s*\*\*\s*$/gm, "")
-    .replace(/^###\s*$/gm, "")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/^\s+|\s+$/g, "");
+  reply.text = stripTrailingQuestions(reply.text);
   return reply;
 }
 
@@ -2482,16 +2503,49 @@ function expandLastTopic(){
       "\n\n**Try this:** explain it back in one sentence — that is where it locks in. Want a quick quiz on it?",
       followups:["Quiz me on " + entry.t.toLowerCase(),"Make flashcards for " + entry.t.toLowerCase(),"Explain " + entry.t.toLowerCase() + " simply"]};
   }
-  var interest = "";
-  return {text:"### More on " + cap(topic) + "\n\nGoing one level deeper: " + topic + " works as a chain — an input triggers a process, the process produces an output, and that output becomes someone else's input. Most real-world behaviour of " + topic + " is just that chain repeating with small variations.\n\n1. **The mechanism:** trace one full pass through the chain, slowly\n2. **An example:** a concrete case makes the chain visible\n3. **The edge cases:** the simple version breaks at extremes — that's where experts earn their keep\n4. **Practice:** run one small case yourself today and compare it with the theory" + interest + "\n\nWant a quiz on this to lock it in?",
+  return {text:"### More on " + cap(topic) + "\n\nI could not reach my AI server just now, so I cannot go deeper on **" + topic + "** yet. Reliable background in the meantime: [Wikipedia on " + topic + "](https://en.wikipedia.org/w/index.php?search=" + encodeURIComponent(topic) + ") and [web explanations](https://www.google.com/search?q=" + encodeURIComponent(topic + " explained") + ").\n\nSend \u201cmore\u201d again in a moment and I will continue properly.",
     followups:["Explain " + topic + " simply","Quiz me on " + topic,"Brainstorm ideas for " + topic]};
 }
 
+
+
+/* Offline fallback for "do everything / add references / just work on it":
+   complete the previous task from the conversation, with references. */
+function fallbackCompletion(q){
+  var prev = "";
+  for(var i = messages.length - 1; i >= 0; i--){
+    if(messages[i].role !== "user") continue;
+    var cand = String(messages[i].text || "").trim();
+    if(cand.toLowerCase() === q.toLowerCase()) continue;
+    if(isCompletionInstruction(cand)) continue;
+    if(/^summari[sz]e my notes$/i.test(cand)) continue;
+    prev = cand;
+    break;
+  }
+  var wantsRefs = /reference|citation|bibliograph/i.test(q);
+  var academic = /final year|project|thesis|dissertation|assignment|coursework|essay|report|proposal|chapter|methodology|literature/i;
+  var reply;
+  if(prev && academic.test(prev)) reply = academicReply(prev);
+  else if(notesText && (!prev || academic.test(prev))) reply = academicReply(prev || "work on my final year project");
+  else if(prev) reply = respondCore(prev);
+  else if(notesText) reply = notesCommand("summarize");
+  else reply = academicReply("work on my final year project");
+  reply.text = stripTrailingQuestions(reply.text);
+  if(wantsRefs && reply.text.indexOf("### References") === -1){
+    reply.text += "\n\n### References\n\nFormat every source cited in the text in APA style, for example:\n\n" +
+      "- Author, A. A. (Year). *Title of the work*. Publisher.\n" +
+      "- Author, A. A., & Author, B. B. (Year). Title of the article. *Name of Journal*, *volume*(issue), pages. https://doi.org/xxxx\n\n" +
+      "List only sources actually cited in the text, in alphabetical order by author surname.";
+  }
+  return reply;
+}
 
 /* ---------- main responder: answer first, like a chat assistant ---------- */
 function respond(raw){
   var q = raw.trim();
   var s = " " + q.toLowerCase() + " ";
+
+  if(!quiz && isCompletionInstruction(q)) return answerFirst(fallbackCompletion(q));
 
   if(/summari[sz]e my notes/.test(s)) return answerFirst(notesCommand("summarize"));
   if(/quiz me from my notes|quiz from my notes/.test(s)) return notesCommand("quiz");
