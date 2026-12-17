@@ -1,0 +1,2536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Miimchat — ask anything. Study help, writing, coding and everyday answers.">
+<link rel="icon" href="data:,">
+<title>Miimchat</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --sidebar:#171717; --main:#212121; --composer:#2f2f2f; --hover:#2f2f2f; --active:#2f2f2f;
+    --text:#ececec; --muted:#b4b4b4; --faint:#8e8e8e; --line:rgba(255,255,255,.1);
+    --user-bubble:#2f2f2f;
+  }
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--main); color:var(--text);
+    font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    display:flex; height:100dvh; overflow:hidden; -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit; cursor:pointer; color:inherit; background:none; border:none}
+  button:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visible{outline:2px solid #fff; outline-offset:2px}
+
+  /* ---------- sidebar ---------- */
+  #sidebar{
+    width:260px; flex:0 0 260px; background:var(--sidebar); display:flex; flex-direction:column;
+    height:100dvh; z-index:40;
+  }
+  body.sidebar-closed #sidebar{display:none}
+  .side-head{display:flex; align-items:center; justify-content:space-between; padding:10px 12px 6px}
+  .brand{display:flex; align-items:center; gap:9px; font-weight:600; font-size:16px; padding:4px 6px}
+  .brand-mark{
+    width:28px; height:28px; border-radius:50%; background:#fff; color:#000; display:grid; place-items:center;
+    font-weight:700; font-size:15px; flex:0 0 auto;
+  }
+  .icon-btn{
+    width:36px; height:36px; border-radius:10px; display:grid; place-items:center; color:var(--muted); flex:0 0 auto;
+  }
+  .icon-btn:hover{background:var(--hover); color:var(--text)}
+  .side-nav{padding:6px 12px 4px; display:flex; flex-direction:column; gap:2px}
+  .side-item{
+    display:flex; align-items:center; gap:11px; width:100%; text-align:left; padding:9px 10px;
+    border-radius:10px; font-size:14px; color:var(--text); min-height:40px;
+  }
+  .side-item:hover{background:var(--hover)}
+  .side-item svg{color:var(--muted); flex:0 0 auto}
+  #searchWrap{padding:2px 12px 6px}
+  #searchWrap[hidden]{display:none}
+  #searchInput{
+    width:100%; background:var(--composer); border:1px solid var(--line); border-radius:10px; color:var(--text);
+    padding:9px 12px; font-size:14px; font-family:inherit; outline:none;
+  }
+  #searchInput::placeholder{color:var(--faint)}
+  #chatList{flex:1; overflow-y:auto; padding:8px 12px; scrollbar-width:thin; scrollbar-color:#424242 transparent}
+  .list-label{font-size:12px; font-weight:600; color:var(--faint); padding:10px 10px 5px}
+  .chat-row{
+    display:flex; align-items:center; gap:4px; width:100%; border-radius:10px; padding:0 4px 0 10px;
+    min-height:38px; color:var(--text);
+  }
+  .chat-row:hover{background:var(--hover)}
+  .chat-row.active{background:var(--active)}
+  .chat-title{
+    flex:1; min-width:0; text-align:left; font-size:14px; padding:9px 0; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+  .chat-del{
+    width:28px; height:28px; border-radius:8px; display:grid; place-items:center; color:var(--muted);
+    opacity:0; flex:0 0 auto;
+  }
+  .chat-row:hover .chat-del, .chat-row:focus-within .chat-del{opacity:1}
+  .chat-del:hover{background:#424242; color:#fff}
+  .list-empty{color:var(--faint); font-size:13.5px; padding:8px 10px; line-height:1.5}
+  .side-foot{border-top:1px solid var(--line); padding:10px 12px calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+  .user-row{display:flex; align-items:center; gap:11px; padding:7px 10px; border-radius:10px; width:100%; text-align:left}
+  .user-row:hover{background:var(--hover)}
+  .user-avatar{
+    width:32px; height:32px; border-radius:50%; background:#5436da; color:#fff; display:grid; place-items:center;
+    font-size:14px; font-weight:600; flex:0 0 auto;
+  }
+  .user-meta{min-width:0}
+  .user-meta b{display:block; font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .user-meta span{display:block; font-size:12px; color:var(--faint)}
+  #scrim{display:none}
+
+  /* ---------- main ---------- */
+  main{flex:1; min-width:0; display:flex; flex-direction:column; height:100dvh; background:var(--main)}
+  .topbar{
+    height:56px; flex:0 0 56px; display:flex; align-items:center; gap:4px; padding:0 12px; position:relative; z-index:30;
+  }
+  .topbar .spacer{flex:1}
+  #menuBtn{display:none}
+  body.sidebar-closed #menuBtn{display:grid}
+  .model-btn{
+    display:flex; align-items:center; gap:5px; font-size:18px; font-weight:600; color:var(--muted);
+    padding:7px 12px; border-radius:10px;
+  }
+  .model-btn b{color:var(--text); font-weight:600}
+  .model-btn:hover{background:var(--hover)}
+  #modelMenu{
+    position:absolute; top:52px; left:52px; width:300px; max-width:calc(100vw - 24px);
+    background:#2f2f2f; border:1px solid var(--line); border-radius:16px; padding:8px;
+    box-shadow:0 16px 48px rgba(0,0,0,.5); z-index:50;
+  }
+  body:not(.sidebar-closed) #modelMenu{left:12px}
+  #modelMenu[hidden]{display:none}
+  .menu-row{display:flex; gap:12px; align-items:flex-start; width:100%; text-align:left; padding:10px 12px; border-radius:10px}
+  .menu-row:hover{background:#424242}
+  .menu-row b{display:block; font-size:14.5px; font-weight:500}
+  .menu-row span{display:block; font-size:13px; color:var(--muted); margin-top:1px; line-height:1.4}
+  .menu-row .check{margin-left:auto; color:var(--text); flex:0 0 auto; padding-top:2px}
+
+  #scroll{flex:1; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#424242 transparent}
+  #scroll::-webkit-scrollbar{width:8px}
+  #scroll::-webkit-scrollbar-thumb{background:#424242; border-radius:99px}
+  .column{max-width:768px; margin:0 auto; padding:0 20px}
+  #messages{padding:18px 0 28px}
+
+  /* empty state */
+  #hero{display:none; text-align:center; padding:24vh 20px 26px}
+  body.empty #hero{display:block}
+  body.empty #messages{display:none}
+  body.empty #scroll{flex:0 1 auto}
+  #hero h1{font-size:30px; font-weight:500; letter-spacing:-.01em; margin:0}
+  #suggestions{display:none; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:18px}
+  body.empty #suggestions{display:flex}
+  .suggestion{
+    border:1px solid var(--line); border-radius:999px; padding:9px 16px; font-size:14px; color:var(--muted);
+    display:inline-flex; align-items:center; gap:8px; min-height:40px;
+  }
+  .suggestion:hover{background:var(--hover); color:var(--text)}
+  .suggestion i{width:7px; height:7px; border-radius:50%; flex:0 0 auto}
+
+  /* messages */
+  .msg{margin:0 0 26px}
+  .msg.user{display:flex; justify-content:flex-end; align-items:flex-start; gap:6px}
+  .user-bubble{
+    background:var(--user-bubble); border-radius:24px; padding:10px 20px; max-width:70%;
+    font-size:16px; line-height:1.6; overflow-wrap:break-word; white-space:pre-wrap;
+  }
+  .edit-btn{opacity:0; margin-top:4px}
+  .msg.user:hover .edit-btn, .msg.user:focus-within .edit-btn{opacity:1}
+  .assistant-text{font-size:16px; line-height:1.75; overflow-wrap:break-word}
+  .assistant-text p{margin:0 0 14px}
+  .assistant-text p:last-child{margin-bottom:0}
+  .assistant-text ul,.assistant-text ol{margin:0 0 14px; padding-left:26px}
+  .assistant-text li{margin:5px 0}
+  .assistant-text li::marker{color:var(--muted)}
+  .assistant-text h3{font-size:17px; font-weight:600; margin:22px 0 8px}
+  .assistant-text h3:first-child{margin-top:0}
+  .assistant-text code{
+    background:#2f2f2f; padding:2px 6px; border-radius:6px; font-size:13.5px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .assistant-text pre{
+    background:#0d0d0d; border-radius:12px; padding:16px; overflow-x:auto; margin:0 0 14px;
+  }
+  .assistant-text pre code{background:none; padding:0; font-size:13.5px; line-height:1.6; white-space:pre}
+  .assistant-text a{color:#7ab8ff; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere}
+  .assistant-text hr{border:none; border-top:1px solid var(--line); margin:18px 0}
+  .actions{display:flex; gap:2px; margin-top:8px}
+  .action-btn{width:32px; height:32px; border-radius:8px; display:grid; place-items:center; color:var(--muted)}
+  .action-btn:hover{background:var(--hover); color:var(--text)}
+  .assistant-text blockquote{
+    margin:0 0 14px; padding:2px 0 2px 16px; border-left:3px solid #424242; color:var(--muted);
+  }
+  .assistant-text table{
+    border-collapse:collapse; width:100%; table-layout:fixed; margin:0 0 14px; font-size:14.5px; line-height:1.55;
+  }
+  .assistant-text th,.assistant-text td{
+    border:1px solid var(--line); padding:8px 10px; text-align:left; overflow-wrap:break-word; vertical-align:top;
+  }
+  .assistant-text th{background:#2a2a2a; font-weight:600}
+  .thinking{
+    display:flex; align-items:center; gap:10px; margin:6px 0 26px;
+    color:var(--faint); font-size:14px;
+  }
+  .thinking-dot{
+    width:12px; height:12px; border-radius:50%; background:var(--text); flex:0 0 auto;
+    animation:pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{transform:scale(.65); opacity:.45}50%{transform:scale(1); opacity:1}}
+  @media (prefers-reduced-motion:reduce){.thinking-dot{animation:none}}
+
+  /* composer */
+  .composer-zone{flex:0 0 auto; padding:0 20px}
+  .composer-inner{max-width:768px; margin:0 auto}
+  .notes-bar{
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px;
+    background:var(--composer); border:1px solid var(--line); border-radius:16px; padding:8px 12px;
+    font-size:13.5px; color:var(--muted);
+  }
+  .notes-bar[hidden]{display:none}
+  .notes-name{flex:1; min-width:120px; overflow-wrap:anywhere; color:var(--text)}
+  .notes-bar button{border-radius:999px; padding:6px 12px; font-size:13px; color:var(--muted); min-height:32px}
+  .notes-bar button:hover{background:#424242; color:var(--text)}
+  .composer{
+    display:flex; align-items:flex-end; gap:4px; background:var(--composer); border-radius:28px;
+    padding:8px; box-shadow:0 4px 24px rgba(0,0,0,.25);
+  }
+  .composer:focus-within{box-shadow:0 4px 24px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.14)}
+  .tool-btn{
+    width:38px; height:38px; flex:0 0 auto; border-radius:50%; display:grid; place-items:center; color:var(--text);
+  }
+  .tool-btn:hover{background:#424242}
+  .tool-btn.listening{background:#e11d48; color:#fff; animation:pulse 1.1s ease-in-out infinite}
+  .tool-btn.unsupported{color:var(--faint)}
+  #input{
+    flex:1; min-width:0; border:none; background:none; color:var(--text); font-family:inherit;
+    font-size:16px; line-height:1.5; resize:none; max-height:180px; padding:8px 6px; outline:none;
+  }
+  #input::placeholder{color:var(--muted)}
+  #send{
+    width:38px; height:38px; flex:0 0 auto; border-radius:50%; background:#fff; color:#000;
+    display:grid; place-items:center; transition:opacity .15s, background .15s;
+  }
+  #send:disabled{background:#676767; color:#212121; cursor:default}
+  .disclaimer{
+    text-align:center; font-size:12px; color:var(--faint); line-height:1.5;
+    padding:10px 8px calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .toast{
+    position:fixed; left:50%; bottom:calc(110px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translate(-50%,10px); background:#2f2f2f; border:1px solid var(--line); color:var(--text);
+    padding:10px 18px; border-radius:12px; font-size:14px; opacity:0; pointer-events:none;
+    transition:opacity .2s, transform .2s; z-index:60; box-shadow:0 14px 36px rgba(0,0,0,.5);
+    max-width:calc(100vw - 32px); text-align:center;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+
+  @media (max-width:768px){
+    #sidebar{
+      position:fixed; left:0; top:0; display:none;
+      box-shadow:0 0 60px rgba(0,0,0,.5);
+    }
+    body.sidebar-open #sidebar{display:flex; animation:slide-in .25s ease}
+    body.sidebar-closed #sidebar{display:none}
+    @keyframes slide-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+    #menuBtn{display:grid}
+    #scrim{
+      display:block; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:39;
+      opacity:0; pointer-events:none; transition:opacity .25s;
+    }
+    body.sidebar-open #scrim{opacity:1; pointer-events:auto}
+    .column{padding:0 16px}
+    .composer-zone{padding:0 12px}
+    .user-bubble{max-width:82%}
+    #hero{padding-top:17vh}
+    #hero h1{font-size:27px}
+    .chat-del{opacity:.65}
+    .edit-btn{opacity:.55}
+  }
+  @media (prefers-reduced-motion:reduce){#sidebar{animation:none} #scrim{transition:none}}
+</style>
+</head>
+<body class="empty">
+
+<aside id="sidebar" aria-label="Chats">
+  <div class="side-head">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">M</span> Miimchat</div>
+    <button class="icon-btn" id="closeSidebar" type="button" aria-label="Close sidebar">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg>
+    </button>
+  </div>
+  <nav class="side-nav">
+    <button class="side-item" id="newChatSide" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      New chat
+    </button>
+    <button class="side-item" id="searchToggle" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      Search chats
+    </button>
+  </nav>
+  <div id="searchWrap" hidden>
+    <input id="searchInput" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
+  </div>
+  <div id="chatList" aria-label="Conversation history"></div>
+  <div class="side-foot">
+    <button class="user-row" id="aboutBtn" type="button">
+      <span class="user-avatar" aria-hidden="true">M</span>
+      <span class="user-meta"><b>Miimfos</b><span>Creator of Miimchat</span></span>
+    </button>
+  </div>
+</aside>
+<div id="scrim" aria-hidden="true"></div>
+
+<main>
+  <div class="topbar">
+    <button class="icon-btn" id="menuBtn" type="button" aria-label="Open sidebar">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg>
+    </button>
+    <button class="model-btn" id="modelBtn" type="button" aria-haspopup="menu" aria-expanded="false">
+      <b>Miimchat</b>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div id="modelMenu" role="menu" hidden>
+      <button class="menu-row" type="button" id="menuModel">
+        <span><b>Miimchat</b><span>Great for everyday questions, studying, writing and code</span></span>
+        <svg class="check" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      </button>
+      <button class="menu-row" type="button" id="menuClear">
+        <span><b>Clear all chats</b><span>Delete every conversation saved on this device</span></span>
+      </button>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="newChatTop" type="button" aria-label="New chat">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    </button>
+  </div>
+
+  <div id="scroll">
+    <section id="hero">
+      <h1>What can I help with?</h1>
+    </section>
+    <div class="column"><div id="messages" aria-live="polite"></div></div>
+  </div>
+
+  <div class="composer-zone">
+    <div class="composer-inner">
+      <div class="notes-bar" id="notesBar" hidden>
+        <span class="notes-name" id="notesName">Notes loaded</span>
+        <button type="button" data-notes="summarize">Summarize</button>
+        <button type="button" data-notes="quiz">Quiz me</button>
+        <button type="button" data-notes="flashcards">Flashcards</button>
+        <button type="button" data-notes="clear">Clear</button>
+      </div>
+      <form class="composer" id="composer">
+        <button class="tool-btn" id="attachBtn" type="button" aria-label="Attach notes" title="Attach notes (.txt or .md), or paste long notes into the box">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <input type="file" id="fileInput" accept=".txt,.md,.text,text/plain,text/markdown" hidden>
+        <textarea id="input" rows="1" placeholder="Ask anything" aria-label="Ask anything" autocomplete="off"></textarea>
+        <button class="tool-btn" id="micBtn" type="button" aria-label="Voice input" title="Speak instead of typing">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+        </button>
+        <button id="send" type="submit" aria-label="Send message" disabled>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+      <div id="suggestions"></div>
+      <div class="disclaimer">Miimchat can make mistakes. Check important information.</div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ============================== Miimchat ============================== */
+var CHATS_KEY = "miimchat-chats-v2";
+var OLD_KEY = "miimchat-public-v1";
+var conversations = [];   // {id, title, updated, messages:[{role,text,time}]}
+var activeId = null;
+var messages = [];
+var busy = false;
+var quiz = null;
+var lastTopic = "";
+var editingIndex = null;
+var notesText = "";
+var notesName = "";
+var regenSeed = 0;
+var searchQuery = "";
+
+var scrollEl = document.getElementById("scroll");
+var msgsEl = document.getElementById("messages");
+var inputEl = document.getElementById("input");
+var sendBtn = document.getElementById("send");
+var toastEl = document.getElementById("toast");
+var chatListEl = document.getElementById("chatList");
+
+var ICONS = {
+  copy: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  check: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+  regen: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>',
+  speak: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+  edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+};
+
+/* ---------- storage: conversations on this device ---------- */
+function persist(){
+  try{ localStorage.setItem(CHATS_KEY, JSON.stringify(conversations.slice(0, 60))); }catch(e){}
+}
+function loadConversations(){
+  try{
+    var raw = localStorage.getItem(CHATS_KEY);
+    if(raw){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)) conversations = arr.filter(function(c){ return c && Array.isArray(c.messages); });
+    }
+    if(!conversations.length){
+      var old = localStorage.getItem(OLD_KEY);
+      if(old){
+        var msgs = JSON.parse(old);
+        if(Array.isArray(msgs) && msgs.length){
+          conversations = [{id:"c" + Date.now(), title:titleFrom(msgs), updated:Date.now(), messages:msgs}];
+          persist();
+        }
+      }
+    }
+  }catch(e){}
+}
+function titleFrom(msgs){
+  for(var i=0;i<msgs.length;i++){
+    if(msgs[i].role === "user"){
+      var t = msgs[i].text.replace(/\s+/g," ").trim();
+      return t.length > 42 ? t.slice(0,42) + "…" : t;
+    }
+  }
+  return "New chat";
+}
+function activeConversation(){
+  for(var i=0;i<conversations.length;i++) if(conversations[i].id === activeId) return conversations[i];
+  return null;
+}
+function ensureConversation(seedTitle){
+  var conv = activeConversation();
+  if(conv) return conv;
+  conv = {id:"c" + Date.now() + Math.floor(Math.random()*999), title:seedTitle || "New chat",
+          updated:Date.now(), messages:messages};
+  conversations.unshift(conv);
+  activeId = conv.id;
+  return conv;
+}
+function save(){
+  var conv = ensureConversation();
+  conv.messages = messages.slice(-200);
+  conv.updated = Date.now();
+  if(conv.title === "New chat" || !conv.title) conv.title = titleFrom(messages);
+  conversations.sort(function(a,b){ return b.updated - a.updated; });
+  persist();
+  renderSidebar();
+}
+
+/* ---------- sidebar ---------- */
+function dayLabel(ts){
+  var d = new Date(ts), now = new Date();
+  var start = function(x){ return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+  var diff = Math.round((start(now) - start(d)) / 86400000);
+  if(diff <= 0) return "Today";
+  if(diff === 1) return "Yesterday";
+  if(diff < 7) return "Previous 7 days";
+  if(diff < 30) return "Previous 30 days";
+  return "Older";
+}
+function renderSidebar(){
+  chatListEl.innerHTML = "";
+  var list = conversations.filter(function(c){
+    return !searchQuery || (c.title || "").toLowerCase().indexOf(searchQuery) !== -1;
+  });
+  if(!list.length){
+    var empty = document.createElement("div");
+    empty.className = "list-empty";
+    empty.textContent = searchQuery ? "No chats match your search." : "Your chats will appear here.";
+    chatListEl.appendChild(empty);
+    return;
+  }
+  var lastLabel = "";
+  list.forEach(function(conv){
+    var label = dayLabel(conv.updated || Date.now());
+    if(label !== lastLabel){
+      lastLabel = label;
+      var lab = document.createElement("div");
+      lab.className = "list-label"; lab.textContent = label;
+      chatListEl.appendChild(lab);
+    }
+    var row = document.createElement("div");
+    row.className = "chat-row" + (conv.id === activeId ? " active" : "");
+    var title = document.createElement("button");
+    title.type = "button"; title.className = "chat-title";
+    title.textContent = conv.title || "New chat";
+    title.addEventListener("click", function(){ openChat(conv.id); });
+    var del = document.createElement("button");
+    del.type = "button"; del.className = "chat-del"; del.innerHTML = ICONS.trash;
+    del.setAttribute("aria-label", "Delete chat: " + (conv.title || "New chat"));
+    del.addEventListener("click", function(){ deleteChat(conv.id); });
+    row.appendChild(title); row.appendChild(del);
+    chatListEl.appendChild(row);
+  });
+}
+function closeMobileSidebar(){ document.body.classList.remove("sidebar-open"); }
+function newChat(){
+  if(busy) return;
+  activeId = null; messages = []; quiz = null; lastTopic = ""; lastProjectTopic = ""; editingIndex = null; regenSeed = 0;
+  clearNotes(false);
+  renderAll(); renderSidebar(); closeMobileSidebar();
+  inputEl.focus();
+}
+function openChat(id){
+  if(busy) return;
+  var conv = null;
+  conversations.forEach(function(c){ if(c.id === id) conv = c; });
+  if(!conv) return;
+  activeId = id; messages = conv.messages.slice();
+  quiz = null; lastProjectTopic = ""; editingIndex = null; regenSeed = 0;
+  clearNotes(false);
+  renderAll(); renderSidebar(); closeMobileSidebar();
+}
+function deleteChat(id){
+  conversations = conversations.filter(function(c){ return c.id !== id; });
+  persist();
+  if(activeId === id){ activeId = null; messages = []; quiz = null; renderAll(); }
+  renderSidebar();
+  toast("Chat deleted");
+}
+
+/* ---------- markdown-lite ---------- */
+function esc(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function renderMd(text){
+  var blocks = [];
+  var t = text.replace(/```[a-zA-Z#]*\n?([\s\S]*?)```/g, function(m, code){
+    blocks.push("<pre><code>" + esc(code.replace(/\n$/,"")) + "</code></pre>");
+    return "\u0001" + (blocks.length-1) + "\u0001";
+  });
+  t = esc(t);
+  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  t = t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  var lines = t.split("\n"), html = "", list = null, table = null;
+  function closeList(){ if(list){ html += "</" + list + ">"; list = null; } }
+  function closeTable(){
+    if(!table) return;
+    html += "<table>";
+    table.forEach(function(row, ri){
+      var tag = ri === 0 ? "th" : "td";
+      html += "<tr>" + row.map(function(cell){
+        return "<" + tag + ">" + cell + "</" + tag + ">";
+      }).join("") + "</tr>";
+    });
+    html += "</table>";
+    table = null;
+  }
+  function tableCells(line){
+    return line.replace(/^\||\|$/g, "").split("|").map(function(c){ return c.trim(); });
+  }
+  lines.forEach(function(line){
+    var trimmed = line.trim();
+    var codeRef = trimmed.match(/^\u0001(\d+)\u0001$/);
+    if(codeRef){ closeList(); closeTable(); html += blocks[+codeRef[1]]; return; }
+    if(!trimmed){ closeList(); closeTable(); return; }
+    /* markdown table row (the |---|---| separator row is skipped) */
+    if(/^\|.*\|$/.test(trimmed) && trimmed.indexOf("|", 1) !== -1){
+      if(/^\|[\s:|-]+\|$/.test(trimmed)) return;
+      closeList();
+      if(!table) table = [];
+      table.push(tableCells(trimmed));
+      return;
+    }
+    closeTable();
+    if(/^---+$/.test(trimmed)){ closeList(); html += "<hr>"; return; }
+    if(/^#{1,6}\s/.test(trimmed)){ closeList(); html += "<h3>" + trimmed.replace(/^#{1,6}\s/,"") + "</h3>"; return; }
+    if(/^&gt;\s?/.test(trimmed)){
+      closeList();
+      html += "<blockquote>" + trimmed.replace(/^&gt;\s?/,"") + "</blockquote>"; return;
+    }
+    if(/^[-•]\s/.test(trimmed)){
+      if(list !== "ul"){ closeList(); html += "<ul>"; list = "ul"; }
+      html += "<li>" + trimmed.replace(/^[-•]\s/,"") + "</li>"; return;
+    }
+    if(/^\d+[.)]\s/.test(trimmed)){
+      if(list !== "ol"){ closeList(); html += "<ol>"; list = "ol"; }
+      html += "<li>" + trimmed.replace(/^\d+[.)]\s/,"") + "</li>"; return;
+    }
+    closeList();
+    html += "<p>" + trimmed + "</p>";
+  });
+  closeList();
+  closeTable();
+  return html;
+}
+
+/* ---------- messages ---------- */
+function scrollBottom(){
+  requestAnimationFrame(function(){ scrollEl.scrollTop = scrollEl.scrollHeight; });
+}
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  setTimeout(function(){ toastEl.classList.remove("show"); }, 2000);
+}
+function copyText(text, btn){
+  function done(){
+    if(btn){ btn.innerHTML = ICONS.check; setTimeout(function(){ btn.innerHTML = ICONS.copy; }, 1400); }
+    toast("Copied");
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){ toast("Copy not available here"); }
+    document.body.removeChild(ta);
+  }
+}
+function updateEmpty(){
+  document.body.classList.toggle("empty", messages.length === 0);
+}
+function addMessage(role, text, time, followups, animate, idx){
+  updateEmpty();
+  var wrap = document.createElement("div");
+  wrap.className = "msg " + role;
+  if(role === "user"){
+    var editBtn = document.createElement("button");
+    editBtn.type = "button"; editBtn.className = "icon-btn edit-btn"; editBtn.innerHTML = ICONS.edit;
+    editBtn.setAttribute("aria-label", "Edit message");
+    editBtn.addEventListener("click", function(){
+      editingIndex = (typeof idx === "number") ? idx : null;
+      inputEl.value = text; autoGrow(); updateSend(); inputEl.focus();
+      toast("Editing — press send to resend");
+    });
+    var bubble = document.createElement("div");
+    bubble.className = "user-bubble"; bubble.textContent = text;
+    wrap.appendChild(editBtn); wrap.appendChild(bubble);
+    msgsEl.appendChild(wrap);
+    scrollBottom();
+    return wrap;
+  }
+  var body = document.createElement("div");
+  body.className = "assistant-text";
+  wrap.appendChild(body);
+  var actions = document.createElement("div");
+  actions.className = "actions";
+  var copyBtn = document.createElement("button");
+  copyBtn.type = "button"; copyBtn.className = "action-btn"; copyBtn.innerHTML = ICONS.copy;
+  copyBtn.setAttribute("aria-label", "Copy response"); copyBtn.title = "Copy";
+  copyBtn.addEventListener("click", function(){ copyText(text, copyBtn); });
+  var speakBtn = document.createElement("button");
+  speakBtn.type = "button"; speakBtn.className = "action-btn"; speakBtn.innerHTML = ICONS.speak;
+  speakBtn.setAttribute("aria-label", "Read aloud"); speakBtn.title = "Read aloud";
+  speakBtn.addEventListener("click", function(){ speakText(text, speakBtn); });
+  actions.appendChild(copyBtn); actions.appendChild(speakBtn);
+  if(idx === messages.length - 1){
+    var regenBtn = document.createElement("button");
+    regenBtn.type = "button"; regenBtn.className = "action-btn"; regenBtn.innerHTML = ICONS.regen;
+    regenBtn.setAttribute("aria-label", "Regenerate response"); regenBtn.title = "Regenerate";
+    regenBtn.addEventListener("click", function(){ regenerateReply(idx); });
+    actions.appendChild(regenBtn);
+  }
+  wrap.appendChild(actions);
+  msgsEl.appendChild(wrap);
+  scrollBottom();
+  if(animate){
+    actions.style.visibility = "hidden";
+    var words = text.split(/(\s+)/), i = 0;
+    var step = Math.max(2, Math.round(words.length / 70));
+    var timer = setInterval(function(){
+      i += step;
+      body.innerHTML = renderMd(words.slice(0, i).join(""));
+      scrollBottom();
+      if(i >= words.length){
+        clearInterval(timer);
+        body.innerHTML = renderMd(text);
+        actions.style.visibility = "";
+        scrollBottom();
+      }
+    }, 22);
+  } else {
+    body.innerHTML = renderMd(text);
+  }
+  scrollBottom();
+  return wrap;
+}
+var typingHintTimer = null;
+function showTyping(){
+  hideTyping();
+  var el = document.createElement("div");
+  el.className = "thinking"; el.id = "typingRow";
+  el.setAttribute("role", "status");
+  var dot = document.createElement("span");
+  dot.className = "thinking-dot"; dot.setAttribute("aria-hidden", "true");
+  var label = document.createElement("span");
+  label.id = "typingLabel";
+  label.textContent = "Miimchat is thinking";
+  el.appendChild(dot); el.appendChild(label);
+  msgsEl.appendChild(el);
+  scrollBottom();
+  /* the free server can take a while to wake — reassure, don't error */
+  typingHintTimer = setTimeout(function(){
+    var l = document.getElementById("typingLabel");
+    if(l) l.textContent = "Miimchat is thinking — waking up, this can take a moment";
+    scrollBottom();
+  }, 9000);
+}
+function hideTyping(){
+  if(typingHintTimer){ clearTimeout(typingHintTimer); typingHintTimer = null; }
+  var el = document.getElementById("typingRow");
+  if(el) el.remove();
+}
+function renderAll(){
+  msgsEl.innerHTML = "";
+  messages.forEach(function(m, idx){
+    addMessage(m.role, m.text, m.time, null, false, idx);
+  });
+  updateEmpty();
+  scrollBottom();
+}
+function lastBotText(){
+  for(var i = messages.length - 1; i >= 0; i--) if(messages[i].role === "bot") return messages[i].text;
+  return "";
+}
+
+/* ---------- sending ---------- */
+/* Real AI backend (Michael's Render server). The built-in engine below is
+   only a silent fallback if the backend is unreachable, so chat never breaks. */
+var BACKEND_URL = "https://miimii-server.onrender.com/api/chat";
+var BACKEND_HEALTH_URL = "https://miimii-server.onrender.com/health";
+var BACKEND_TIMEOUT_MS = 90000; /* free server may need ~60s to wake */
+
+function backendHistory(){
+  return messages.slice(-20).map(function(m){
+    return {
+      role: m.role === "bot" ? "assistant" : "user",
+      content: String(m.text || "").slice(0, 6000)
+    };
+  }).filter(function(m){ return m.content.trim().length > 0; });
+}
+function fetchBackendReply(){
+  if(typeof fetch !== "function") return Promise.reject(new Error("no fetch"));
+  var controller = (typeof AbortController === "function") ? new AbortController() : null;
+  var timer = controller ? setTimeout(function(){ controller.abort(); }, BACKEND_TIMEOUT_MS) : null;
+  var options = {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({messages: backendHistory()})
+  };
+  if(controller) options.signal = controller.signal;
+  return fetch(BACKEND_URL, options).then(function(res){
+    if(timer) clearTimeout(timer);
+    if(!res.ok) throw new Error("backend " + res.status);
+    return res.json();
+  }).then(function(data){
+    var reply = data && typeof data.reply === "string" ? data.reply.trim() : "";
+    /* the server's own apology means the model call failed — fall back instead */
+    if(!reply || /^Sorry, I could not generate a reply/i.test(reply)) throw new Error("empty reply");
+    return reply;
+  }, function(err){
+    if(timer) clearTimeout(timer);
+    throw err;
+  });
+}
+/* Things only the built-in engine can do, because their state lives here:
+   an active quiz, and answers drawn from notes loaded on this device. */
+function isLocalOnly(text){
+  if(quiz) return true;
+  var s = " " + text.toLowerCase() + " ";
+  if(/summari[sz]e my notes|quiz me from my notes|quiz from my notes|flashcards from my notes/.test(s)) return true;
+  if(notesText && /\?|what|how|why|when|where|which|explain|tell me/.test(s)) return true;
+  return false;
+}
+/* Ask the real AI first; on any failure answer with the built-in engine.
+   Resolves to {text, fromBackend} and never rejects. */
+function requestReply(text){
+  if(isLocalOnly(text)){
+    return Promise.resolve({text: respond(text).text, fromBackend: false});
+  }
+  return fetchBackendReply().then(function(reply){
+    return {text: reply, fromBackend: true};
+  }).catch(function(){
+    return {text: respond(text).text, fromBackend: false};
+  });
+}
+function finishReply(result, startedAt, refocus){
+  var show = function(){
+    hideTyping();
+    var t = Date.now();
+    messages.push({role:"bot", text:result.text, time:t});
+    addMessage("bot", result.text, t, null, true, messages.length - 1);
+    save();
+    busy = false;
+    updateSend();
+    if(refocus) inputEl.focus();
+  };
+  /* a fast fallback still gets a brief thinking beat, like before */
+  var elapsed = Date.now() - startedAt;
+  var minWait = result.fromBackend ? 0 : 550;
+  if(elapsed < minWait) setTimeout(show, minWait - elapsed);
+  else show();
+}
+function send(text){
+  var clean = (text || "").trim();
+  if(!clean || busy) return;
+  if(editingIndex !== null){
+    messages = messages.slice(0, editingIndex);
+    editingIndex = null;
+    renderAll();
+  }
+  ensureConversation();
+  busy = true;
+  updateSend();
+  var now = Date.now();
+  messages.push({role:"user", text:clean, time:now});
+  updateEmpty();
+  addMessage("user", clean, now, null, false, messages.length - 1);
+  save();
+  showTyping();
+  var startedAt = Date.now();
+  requestReply(clean).then(function(result){
+    finishReply(result, startedAt, true);
+  });
+}
+function regenerateReply(idx){
+  if(busy) return;
+  if(idx !== messages.length - 1 || !messages.length || messages[messages.length - 1].role !== "bot") return;
+  var lastUser = "";
+  for(var i = messages.length - 2; i >= 0; i--) if(messages[i].role === "user"){ lastUser = messages[i].text; break; }
+  if(!lastUser) return;
+  regenSeed++;
+  messages.pop();
+  renderAll();
+  busy = true; updateSend();
+  showTyping();
+  var startedAt = Date.now();
+  requestReply(lastUser).then(function(result){
+    finishReply(result, startedAt, false);
+  });
+}
+function updateSend(){
+  sendBtn.disabled = busy || !inputEl.value.trim();
+}
+function autoGrow(){
+  inputEl.style.height = "auto";
+  inputEl.style.height = Math.min(180, inputEl.scrollHeight) + "px";
+}
+
+/* ---------- read aloud ---------- */
+var speakingBtn = null;
+function speakText(text, btn){
+  if(!("speechSynthesis" in window)){
+    toast("Read aloud is not supported in this browser");
+    return;
+  }
+  if(window.speechSynthesis.speaking && speakingBtn === btn){
+    window.speechSynthesis.cancel();
+    speakingBtn = null;
+    return;
+  }
+  window.speechSynthesis.cancel();
+  var plain = text.replace(/```[\s\S]*?```/g, " Code block. ")
+    .replace(/[#*_`>]/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "");
+  var utter = new SpeechSynthesisUtterance(plain);
+  utter.lang = "en-US";
+  utter.rate = 1;
+  speakingBtn = btn;
+  utter.onend = utter.onerror = function(){ if(speakingBtn === btn) speakingBtn = null; };
+  window.speechSynthesis.speak(utter);
+}
+
+/* ---------- voice input ---------- */
+(function setupVoice(){
+  var micBtn = document.getElementById("micBtn");
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){
+    micBtn.classList.add("unsupported");
+    micBtn.title = "Voice input is not supported in this browser — typing still works";
+    micBtn.addEventListener("click", function(){
+      toast("Voice input needs Chrome or Edge — typing works everywhere");
+    });
+    return;
+  }
+  var rec = new SR();
+  var listening = false;
+  rec.interimResults = true;
+  rec.onresult = function(e){
+    var transcript = "";
+    for(var i = 0; i < e.results.length; i++) transcript += e.results[i][0].transcript;
+    inputEl.value = transcript; autoGrow(); updateSend();
+  };
+  rec.onend = function(){ listening = false; micBtn.classList.remove("listening"); inputEl.focus(); };
+  rec.onerror = function(ev){
+    listening = false; micBtn.classList.remove("listening");
+    toast(ev.error === "not-allowed" ? "Microphone permission was blocked" : "Voice input stopped — try again");
+  };
+  micBtn.addEventListener("click", function(){
+    if(listening){ rec.stop(); return; }
+    rec.lang = "en-US";
+    try{ rec.start(); listening = true; micBtn.classList.add("listening"); toast("Listening… speak now"); }
+    catch(e){ toast("Voice input could not start"); }
+  });
+})();
+
+/* ---------- suggestions (empty state only) ---------- */
+var SUGGESTIONS = [
+  ["Explain photosynthesis", "#e2c541"],
+  ["Solve x² − 5x + 6 = 0", "#6c9bd2"],
+  ["Quiz me on fractions", "#e07a5f"],
+  ["Help me study", "#7fb069"],
+  ["Work on my final year project", "#b388eb"],
+  ["Write an essay on climate change", "#5fc8c0"]
+];
+SUGGESTIONS.forEach(function(pair){
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "suggestion";
+  var dot = document.createElement("i"); dot.style.background = pair[1];
+  b.appendChild(dot);
+  b.appendChild(document.createTextNode(pair[0]));
+  b.addEventListener("click", function(){
+    send(pair[0] === "Help me study" ? "Help me learn" : pair[0]);
+  });
+  document.getElementById("suggestions").appendChild(b);
+});
+
+/* ---------- chrome wiring ---------- */
+document.getElementById("composer").addEventListener("submit", function(e){
+  e.preventDefault();
+  var v = inputEl.value;
+  inputEl.value = ""; autoGrow();
+  send(v);
+});
+inputEl.addEventListener("input", function(){ autoGrow(); updateSend(); });
+inputEl.addEventListener("keydown", function(e){
+  if(e.key === "Enter" && !e.shiftKey){
+    e.preventDefault();
+    document.getElementById("composer").requestSubmit();
+  }
+});
+document.getElementById("newChatSide").addEventListener("click", newChat);
+document.getElementById("newChatTop").addEventListener("click", newChat);
+document.getElementById("menuBtn").addEventListener("click", function(){
+  if(window.innerWidth <= 768) document.body.classList.add("sidebar-open");
+  else document.body.classList.remove("sidebar-closed");
+});
+document.getElementById("closeSidebar").addEventListener("click", function(){
+  if(window.innerWidth <= 768) closeMobileSidebar();
+  else document.body.classList.add("sidebar-closed");
+});
+document.getElementById("scrim").addEventListener("click", closeMobileSidebar);
+document.getElementById("searchToggle").addEventListener("click", function(){
+  var wrap = document.getElementById("searchWrap");
+  wrap.hidden = !wrap.hidden;
+  if(!wrap.hidden) document.getElementById("searchInput").focus();
+  else { searchQuery = ""; document.getElementById("searchInput").value = ""; renderSidebar(); }
+});
+document.getElementById("searchInput").addEventListener("input", function(e){
+  searchQuery = e.target.value.trim().toLowerCase();
+  renderSidebar();
+});
+document.getElementById("aboutBtn").addEventListener("click", function(){
+  closeMobileSidebar();
+  send("Who made you?");
+});
+var modelBtn = document.getElementById("modelBtn");
+var modelMenu = document.getElementById("modelMenu");
+modelBtn.addEventListener("click", function(e){
+  e.stopPropagation();
+  var open = modelMenu.hidden;
+  modelMenu.hidden = !open;
+  modelBtn.setAttribute("aria-expanded", open ? "true" : "false");
+});
+document.addEventListener("click", function(e){
+  if(!modelMenu.hidden && !modelMenu.contains(e.target)){
+    modelMenu.hidden = true;
+    modelBtn.setAttribute("aria-expanded", "false");
+  }
+});
+document.getElementById("menuModel").addEventListener("click", function(){
+  modelMenu.hidden = true;
+  inputEl.focus();
+});
+document.getElementById("menuClear").addEventListener("click", function(){
+  modelMenu.hidden = true;
+  conversations = []; activeId = null; messages = []; quiz = null;
+  persist(); renderAll(); renderSidebar();
+  toast("All chats cleared");
+});
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape"){
+    modelMenu.hidden = true;
+    closeMobileSidebar();
+  }
+});
+
+/* ---------- init ---------- */
+/* Wake the free backend as soon as the page opens, so the first
+   message usually finds it already running instead of cold-starting. */
+if(typeof fetch === "function"){
+  try{ fetch(BACKEND_HEALTH_URL, {method:"GET"}).catch(function(){}); }catch(e){}
+}
+loadConversations();
+renderSidebar();
+updateEmpty();
+updateSend();
+inputEl.focus();
+var KB = [
+ {k:["photosynthesis"], t:"Photosynthesis", d:"Photosynthesis is how green plants make their own food. Using light energy captured by the green pigment **chlorophyll** in leaf cells (inside structures called chloroplasts), the plant joins carbon dioxide from the air with water from the roots to make glucose (a sugar), and releases oxygen as a by-product.\n\n**Word equation:** carbon dioxide + water —(light energy)→ glucose + oxygen\n\n**Symbol equation:** 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂",
+  p:["**Stage 1 — light-dependent reactions:** chlorophyll absorbs sunlight; water is split, releasing oxygen and storing energy in carrier molecules (ATP and NADPH)","**Stage 2 — light-independent reactions (Calvin cycle):** that stored energy is used to build glucose from carbon dioxide","**Factors that affect the rate:** light intensity, carbon dioxide concentration and temperature — whichever is in shortest supply is the limiting factor","The oxygen we breathe mostly comes from photosynthesis by plants and ocean algae"],
+  a:"Think of a leaf as a tiny solar-powered kitchen: sunlight is the electricity, water and air are the ingredients, and sugar is the meal."},
+ {k:["gravity"], t:"Gravity", d:"Gravity is the attraction between objects with mass. Earth is so massive that it pulls everything toward its centre — that pull is what we feel as weight, and it's why the Moon orbits Earth instead of flying away.",
+  p:["More mass = stronger pull; more distance = weaker pull","On the Moon you'd weigh about 1/6 of your Earth weight","Einstein showed gravity is really the curving of space and time around mass"],
+  a:"Imagine a bowling ball on a trampoline making a dip. Roll a marble nearby and it curves toward the ball — that's roughly how gravity bends paths."},
+ {k:["black hole"], t:"Black holes", d:"A black hole is a region where so much mass is squeezed into so little space that gravity becomes extreme — nothing, not even light, can escape once it crosses the boundary called the event horizon. Most form when a massive star collapses at the end of its life.",
+  p:["The event horizon is the point of no return","Time itself slows down near a black hole","There's a supermassive black hole at the centre of our galaxy, the Milky Way"],
+  a:"Picture a waterfall in space: far away you can swim against the current, but past a certain edge the flow is faster than any swimmer — even light gets carried in."},
+ {k:["artificial intelligence","what is ai"," ai ","machine learning"], t:"Artificial intelligence", d:"AI is software that performs tasks that usually need human intelligence — understanding language, recognising images, making decisions. Modern AI mostly uses machine learning: instead of being given rules, it learns patterns from huge amounts of examples.",
+  p:["**Machine learning:** the system improves from data and feedback","**Neural networks:** layers of simple units loosely inspired by the brain","**Generative AI:** models that create text, images, code and more"],
+  a:"Teaching AI is less like writing a rulebook and more like showing a child thousands of photos of cats until they just get it."},
+ {k:["internet","how does the web work","world wide web"], t:"How the internet works", d:"The internet is a global network of computers connected by cables, fibre and wireless links. When you open a website, your device asks a server for files, and the data travels back in small chunks called packets, reassembled on arrival.",
+  p:["**IP address:** every device's unique address on the network","**DNS:** the phonebook that turns names like example.com into addresses","**Packets:** data split into pieces that can take different routes"],
+  a:"It's like posting a book one page per envelope — each page finds its own way, and you put them back in order at the other end."},
+ {k:["blockchain","cryptocurrency","bitcoin","crypto"], t:"Blockchain & crypto", d:"A blockchain is a shared record book kept by many computers at once. Transactions are grouped into blocks, each block is locked to the previous one with cryptography, so changing old records is practically impossible. Cryptocurrencies like Bitcoin use this to move value without a bank in the middle.",
+  p:["No single owner — thousands of copies must agree","Records are public but identities are pseudonymous","Prices are very volatile, so crypto is high-risk as an investment"],
+  a:"Imagine a notebook that everyone in class photocopies after every page. To cheat, you'd have to change every copy at once."},
+ {k:["dna","genes","genetics"], t:"DNA and genes", d:"DNA is the instruction molecule inside your cells, shaped like a twisted ladder (double helix). Sections of DNA called genes carry instructions for building proteins, which do most of the work in your body — from eye colour to digestion.",
+  p:["DNA uses just four letters: A, T, C and G","You inherit half your DNA from each parent","Humans share about 99.9% of their DNA with each other"],
+  a:"DNA is a recipe book, genes are individual recipes, and proteins are the finished dishes."},
+ {k:["cell","cells"], t:"Cells", d:"Cells are the smallest units of life — every living thing is made of them. Each cell is wrapped in a membrane, contains DNA instructions, and has tiny structures (organelles) that produce energy, build proteins and clean up waste.",
+  p:["**Mitochondria** make the cell's energy","**Nucleus** stores the DNA","Your body has roughly 37 trillion cells"],
+  a:"A cell is like a tiny city: walls, a power station, factories, delivery trucks and a library of plans."},
+ {k:["atom","atoms","periodic table"], t:"Atoms", d:"Atoms are the building blocks of matter. Each atom has a nucleus of protons and neutrons, with electrons moving around it. The number of protons decides which element it is — 1 is hydrogen, 6 is carbon, 79 is gold.",
+  p:["Atoms are mostly empty space","Atoms join together to form molecules, like H₂O (water)","The periodic table organises all known elements by their properties"],
+  a:"If an atom were a football stadium, the nucleus would be a marble in the centre — the rest is nearly all space."},
+ {k:["electricity","electric current","voltage"], t:"Electricity", d:"Electricity is the flow of electrons through a material, usually a metal wire. Voltage is the push, current is how much flows, and resistance is how hard the material fights the flow. They connect through Ohm's law: Voltage = Current × Resistance.",
+  p:["**Voltage (V):** the push, like water pressure","**Current (A):** the flow, like litres per second","**Resistance (Ω):** the narrowness of the pipe"],
+  a:"Think of a hose: voltage is water pressure, current is the flow, resistance is squeezing the hose."},
+ {k:["climate change","global warming"], t:"Climate change", d:"Climate change is the long-term warming of Earth's climate, mainly caused by humans burning fossil fuels. The released carbon dioxide and other greenhouse gases trap heat in the atmosphere like a blanket, raising average temperatures and shifting weather patterns.",
+  p:["Effects include hotter heatwaves, stronger storms and rising seas","Switching to renewable energy cuts emissions at the source","Small actions help, but energy and transport changes matter most"],
+  a:"Greenhouse gases are like adding extra blankets to a bed — the planet underneath keeps getting warmer."},
+ {k:["evolution","natural selection","darwin"], t:"Evolution", d:"Evolution is how populations of living things change over generations. Individuals vary, some variations help survival and reproduction, and those traits get passed on more often — Charles Darwin called this natural selection. Over millions of years it produces new species.",
+  p:["Variation comes from mutations and mixing of genes","The environment 'selects' which traits succeed","Fossils and DNA both record this history"],
+  a:"It's like a slow editing process: nature keeps the versions of each creature that work best in their world."},
+ {k:["brain","how memory works","memory"], t:"The human brain", d:"Your brain is a network of about 86 billion neurons sending electrical and chemical signals. Memories form when connections between neurons strengthen through use — which is why practice and repetition genuinely rewire your brain.",
+  p:["Sleep is when the brain files and strengthens memories","Learning works best in short, repeated sessions","Exercise and sleep measurably improve focus and mood"],
+  a:"Memory is less like a video recording and more like paths in a forest — the ones you walk often get clearer."},
+ {k:["immune system","how vaccines work","vaccine"], t:"The immune system", d:"Your immune system is your body's defence force. It spots invaders like viruses and bacteria, attacks them, and remembers them so next time the response is faster. Vaccines train this memory safely by showing the system a harmless preview of the germ.",
+  p:["White blood cells hunt and destroy invaders","Antibodies tag germs for destruction","Memory cells can protect you for years"],
+  a:"It's a security team with a photo album of past intruders — vaccines add photos before the real intruder shows up."},
+ {k:["water cycle","rain cycle"], t:"The water cycle", d:"The water cycle is Earth's recycling system for water. The Sun evaporates water from oceans, lakes and land; it condenses into clouds, falls as precipitation (rain or snow), collects in rivers and groundwater, and the loop repeats.",
+  p:["**Evaporation:** liquid water becomes vapour","**Condensation:** vapour becomes cloud droplets","**Precipitation:** rain, snow or hail falls back down"],
+  a:"The water in your glass may once have been in a dinosaur's river — it just keeps going around."},
+ {k:["solar system","planets"], t:"The solar system", d:"Our solar system is the Sun and everything bound to it by gravity: eight planets, dwarf planets like Pluto, moons, asteroids and comets. The four inner planets are rocky; the four outer ones are gas and ice giants.",
+  p:["Order from the Sun: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune","Jupiter is so big that 1,300 Earths could fit inside","The Sun holds 99.8% of the solar system's mass"],
+  a:"If the Sun were a beach ball, Earth would be a peppercorn about 26 metres away."},
+ {k:["relativity","einstein"], t:"Relativity", d:"Einstein's relativity says space and time aren't fixed — they stretch and bend depending on speed and gravity. Move very fast or sit near something very massive, and time literally passes more slowly for you than for someone else. This is measured fact: GPS satellites must correct for it daily.",
+  p:["Nothing can travel faster than light","Mass and energy are linked: E = mc²","Gravity is the curving of spacetime"],
+  a:"Space and time are like a fabric; heavy objects make dips in it, and everything else rolls along the curves."},
+ {k:["quantum","quantum physics","quantum mechanics"], t:"Quantum physics", d:"Quantum physics describes nature at the smallest scales, where particles behave like both waves and particles, exist in several states at once until measured, and can be mysteriously linked across distance (entanglement). It's strange, but it's the most precisely tested theory in science.",
+  p:["**Superposition:** many states at once until observed","**Entanglement:** linked particles affecting each other instantly","It powers lasers, MRI scanners and computer chips"],
+  a:"At quantum scale, reality is less like billiard balls and more like ripples of possibility."},
+ {k:["inflation","economics","supply and demand"], t:"Inflation & economics basics", d:"Inflation is the general rise in prices over time, which means each unit of money buys a little less. It happens when demand, money supply or costs push prices up. Central banks try to keep it low and steady, around 2% a year in many countries.",
+  p:["**Supply and demand:** scarce + wanted = higher price","Mild inflation encourages spending and investment","High inflation hurts savings and fixed incomes"],
+  a:"Inflation is like a slow leak in a tyre — your money's buying power gradually escapes."},
+ {k:["marketing","social media growth","grow my instagram","grow my account"], t:"Marketing & growing an audience", d:"Good marketing is simple: know exactly who you're for, show them something valuable or entertaining consistently, and make it easy to take the next step. On social media, the first two seconds decide everything — hook fast, deliver value, end with a reason to follow or comment.",
+  p:["Post consistently rather than perfectly","Study what already works in your niche, then add your twist","Reply to comments — conversation boosts reach and loyalty","One clear offer beats five vague ones"],
+  a:"Think of each post as a shop window on a busy street: you have one glance to make someone stop."},
+ {k:["business","start a business","entrepreneur"], t:"Starting a business", d:"A business is just solving a problem for people who will pay for the solution. Start small: pick a specific customer, offer one clear service or product, get your first paying customers, then improve based on real feedback instead of guessing.",
+  p:["Validate before you build — pre-sell or take deposits","Price for profit, not just to be cheapest","Track money in and out from day one","Reputation and repeat customers beat constant hunting"],
+  a:"Don't build the whole restaurant first — sell one great dish from a small stand and grow from there."},
+ {k:["world war 2","world war ii","second world war"], t:"World War II", d:"World War II (1939–1945) was the largest conflict in history, fought between the Axis (led by Nazi Germany, Italy and Japan) and the Allies (including Britain, the Soviet Union, the USA and many others). It ended with Germany's surrender in May 1945 and Japan's in September 1945, after the atomic bombings of Hiroshima and Nagasaki.",
+  p:["Over 70 million people died, most of them civilians","Key turning points: Stalingrad, El Alamein, D-Day (6 June 1944)","It reshaped the world: the UN was founded and the Cold War began"],
+  a:"It was a truly global war — fought across Europe, Africa, Asia and the Pacific at the same time."},
+ {k:["ancient egypt","pyramids","pharaoh"], t:"Ancient Egypt", d:"Ancient Egypt was one of the world's earliest great civilisations, built along the River Nile over 5,000 years ago. Pharaohs ruled as god-kings, and Egyptians became masters of building, writing (hieroglyphs), astronomy and medicine. The Great Pyramid of Giza was the tallest human-made structure for more than 3,800 years.",
+  p:["The Nile's yearly flood made farming possible in the desert","Mummification preserved bodies for the afterlife","Hieroglyphs were decoded using the Rosetta Stone in 1822"],
+  a:"Egypt's story is really the Nile's story — one river feeding an empire for three thousand years."},
+ {k:["api","what is an api"], t:"APIs", d:"An API (Application Programming Interface) is a agreed way for software to talk to other software. Your app sends a request — 'give me today's weather for Lagos' — and the other service replies with structured data, usually JSON.",
+  p:["**Request:** what you ask for, often with a key for permission","**Response:** the data that comes back, usually JSON","APIs power logins, payments, maps and AI features in apps"],
+  a:"An API is like a waiter: you don't enter the kitchen, you order from the menu and food arrives at your table."},
+ {k:["database","sql"], t:"Databases", d:"A database stores information in an organised way so apps can save, search and update it quickly. Relational databases (like MySQL or PostgreSQL) use tables of rows and columns, queried with SQL. NoSQL databases store flexible documents instead.",
+  p:["**Table:** like a spreadsheet for one type of thing","**SQL:** the language for asking questions of the data","Good design avoids storing the same fact twice"],
+  a:"A database is a super-organised filing cabinet that can find any folder in milliseconds."},
+ {k:["cybersecurity","stay safe online","password"], t:"Staying safe online", d:"Most account break-ins come from reused passwords and phishing links, not elite hackers. Protect yourself with unique passwords (a password manager helps), two-factor authentication, and pausing before clicking links that create urgency.",
+  p:["Never reuse your email password anywhere else","Turn on two-factor authentication (2FA) everywhere","Check the sender's real address before trusting a message","Keep apps and your phone updated"],
+  a:"Treat your main email like the master key to your house — guard it most of all."},
+ {k:["fraction"], t:"Fractions", d:"A fraction is part of a whole, written as **numerator ÷ denominator** — the top number is how many parts you have, the bottom is how many equal parts the whole was cut into. So 3/4 means 3 out of 4 equal parts.\n\n**Worked example — adding with different denominators:** 1/4 + 2/3. First make the denominators the same (lowest common multiple of 4 and 3 is 12): 1/4 = 3/12 and 2/3 = 8/12. Then add the numerators: 3/12 + 8/12 = **11/12**.",
+  p:["**Simplify** by dividing top and bottom by their highest common factor: 12/18 = 2/3","**Multiply:** multiply straight across — 2/3 × 3/5 = 6/15 = 2/5","**Divide:** flip the second fraction and multiply — 2/3 ÷ 4/5 = 2/3 × 5/4 = 10/12 = 5/6","**Fraction of an amount:** divide by the denominator, multiply by the numerator — 3/4 of 20 = 20 ÷ 4 × 3 = 15","To compare fractions, convert them to the same denominator first"],
+  a:"Think of a pizza: the denominator is how many slices it was cut into, the numerator is how many slices are on your plate."},
+ {k:["quadratic"], t:"Quadratic equations", d:"A quadratic equation has **x² as its highest power**, in the standard form **ax² + bx + c = 0**. It usually has two solutions (roots), which are where the parabola graph crosses the x-axis.\n\n**Worked example:** x² − 5x + 6 = 0. Look for two numbers that multiply to +6 and add to −5: they are −2 and −3. So it factorises as (x − 2)(x − 3) = 0, giving **x = 2 or x = 3**.",
+  p:["**Factorising** is fastest when the numbers are friendly","**Quadratic formula** always works: x = (−b ± √(b² − 4ac)) ÷ 2a","**Discriminant** b² − 4ac tells you the roots: positive = two real roots, zero = one repeated root, negative = no real roots","Check answers by substituting them back into the original equation"],
+  a:"A quadratic is a U-shaped curve (parabola); solving it means finding where that curve crosses the ground."},
+ {k:["algebra","solving equations","linear equation"], t:"Algebra basics", d:"Algebra uses letters to stand for unknown numbers. Solving an equation means getting the unknown alone on one side — whatever you do to one side, you must do to the other.\n\n**Worked example:** 2x + 6 = 14. Subtract 6 from both sides: 2x = 8. Divide both sides by 2: **x = 4**. Check: 2(4) + 6 = 14 ✓",
+  p:["Undo operations in reverse order: addition/subtraction first, then multiplication/division","Collect like terms: 3x + 2x = 5x, but 3x + 2 stays as it is","Expanding brackets: 3(x + 4) = 3x + 12 — multiply everything inside","Always substitute your answer back in to check"],
+  a:"An equation is a balance scale: keep both sides equal and the unknown reveals itself."},
+ {k:["percentage","percentages"], t:"Percentages", d:"Percent means **out of 100**. To find a percentage of an amount, divide by 100 then multiply — or convert to a decimal multiplier.\n\n**Worked example:** 15% of 240 = 0.15 × 240 = **36**.\n\n**Percentage increase:** new = original × (1 + rate). A 20% increase on 50 is 50 × 1.20 = 60. A 20% decrease is 50 × 0.80 = 40.",
+  p:["10% = divide by 10; 25% = divide by 4; 50% = halve it","Percentage change = (change ÷ original) × 100","To reverse a percentage change, divide by the multiplier","Watch out: increasing then decreasing by the same percent does not return to the start"],
+  a:"Percentages are fractions with denominator 100 wearing a friendlier outfit."},
+ {k:["newton","laws of motion","force and motion"], t:"Newton's laws of motion", d:"Newton's three laws describe how forces move objects. **1st law (inertia):** an object stays still or keeps moving at constant velocity unless a resultant force acts. **2nd law:** force = mass × acceleration (F = ma). **3rd law:** every action has an equal and opposite reaction.",
+  p:["**Worked example:** a 2 kg ball accelerating at 3 m/s² needs F = 2 × 3 = 6 N of force","Seatbelts exist because of the 1st law — your body keeps moving when the car stops","Rockets work by the 3rd law: gas pushed down, rocket pushed up"],
+  a:"Push a shopping trolley: empty it accelerates easily, full it resists — that is F = ma in your hands."},
+ {k:["trigonometry","sine","cosine","tangent","sohcahtoa"], t:"Trigonometry basics", d:"Trigonometry links the angles and sides of right-angled triangles. Remember **SOH CAH TOA**: sin = Opposite ÷ Hypotenuse, cos = Adjacent ÷ Hypotenuse, tan = Opposite ÷ Adjacent.\n\n**Worked example:** a ladder 5 m long leans at 60° to the ground. Its top height = 5 × sin 60° ≈ 5 × 0.866 = **4.33 m**.",
+  p:["Label the sides from the angle you are using: hypotenuse is always opposite the right angle","Pythagoras finds a missing side: a² + b² = c²","Use inverse sin/cos/tan (sin⁻¹ etc.) to find a missing angle"],
+  a:"Trig is a translator between angles and lengths — give it one, it tells you the other."},
+ {k:["geometry","area of","perimeter","circumference"], t:"Geometry formulas", d:"The formulas that cover most school geometry:\n\n- **Rectangle:** area = length × width; perimeter = 2(length + width)\n- **Triangle:** area = ½ × base × height\n- **Circle:** area = πr²; circumference = 2πr\n- **Cylinder:** volume = πr²h\n- **Sphere:** volume = 4/3 πr³\n\n**Worked example:** a circle with radius 7 cm has area π × 7² ≈ **153.9 cm²** and circumference 2π × 7 ≈ **44.0 cm**.",
+  p:["Angles in a triangle add to 180°; on a straight line, 180°; around a point, 360°","Area is measured in square units (cm²), volume in cubic units (cm³)","For a circle, radius is half the diameter — the most common slip"],
+  a:"Geometry is just measuring shapes honestly: count the squares inside for area, walk the boundary for perimeter."},
+ {k:["calculus","derivative","differentiation","integral","integration"], t:"Calculus basics", d:"Calculus studies change. **Differentiation** finds the rate of change (the gradient of a curve); **integration** is its reverse, finding the area under a curve.\n\n**Power rule:** the derivative of xⁿ is n·xⁿ⁻¹. So the derivative of 3x² + 2x is **6x + 2**.\n\n**Worked example:** a ball's height is h = 5t². Its velocity is dh/dt = 10t, so at t = 3 seconds it moves at 30 m/s.",
+  p:["Derivative of a constant is 0 — flat lines have no gradient","Integrating xⁿ gives xⁿ⁺¹ ÷ (n+1), plus a constant C","Gradient zero means a turning point: a maximum or minimum"],
+  a:"Differentiation is a speedometer for curves; integration is the odometer that totals the journey."},
+ {k:["pythagoras","pythagorean"], t:"Pythagoras' theorem", d:"In a right-angled triangle, **a² + b² = c²**, where c is the hypotenuse (the side opposite the right angle).\n\n**Worked example:** sides 3 cm and 4 cm. c² = 3² + 4² = 9 + 16 = 25, so c = **5 cm**.\n\nTo find a shorter side, subtract instead: a² = c² − b².",
+  p:["Only works for right-angled triangles","The hypotenuse is always the longest side","Common triples worth memorising: 3-4-5, 5-12-13, 8-15-17"],
+  a:"It is how builders check a corner is truly square: measure 3 along one wall, 4 along the other, and the diagonal must be 5."},
+ {k:["osmosis"], t:"Osmosis", d:"Osmosis is the movement of water molecules from a region of higher water concentration (a dilute solution) to a region of lower water concentration (a concentrated solution), through a partially permeable membrane. It is a special case of diffusion that applies to water, and it happens until the concentrations on both sides are balanced or the pressure difference stops further net movement.\n\n**Example:** if a plant cell is placed in pure water, water enters the cell by osmosis and the cell becomes turgid (firm). If the same cell is placed in a strong salt solution, water leaves the cell and it becomes flaccid or plasmolysed.",
+  p:["**Partially permeable membrane:** lets small water molecules through but blocks larger solute molecules","**Direction:** always from dilute to concentrated solution — think 'water moves to where there is less water'","**In plants:** osmosis keeps cells turgid, which supports stems and leaves; roots absorb water from soil by osmosis","**In animals:** red blood cells swell and may burst in pure water, and shrink in concentrated salt solution","Osmosis needs no energy — it is a passive process"],
+  a:"Picture a crowd moving through a narrow gate from a packed room into an emptier one — water does the same, from where it is plentiful to where it is scarce."},
+ {k:["diffusion"], t:"Diffusion", d:"Diffusion is the net movement of particles from a region where they are in high concentration to a region where they are in low concentration, down a concentration gradient. It happens because particles move randomly, and it continues until they are evenly spread out. Diffusion needs no energy.\n\n**Example:** the smell of food spreads across a room, and oxygen diffuses from the air sacs in your lungs into your blood.",
+  p:["Faster when the concentration gradient is steeper","Faster at higher temperatures, because particles move more quickly","Faster over short distances and across large surface areas — which is why lungs and root hairs have huge surfaces","Osmosis is diffusion of water through a partially permeable membrane"],
+  a:"Like a drop of ink spreading through a glass of water until the colour is even everywhere."},
+ {k:["photosynthesis"], t:"Photosynthesis", d:"", p:[], a:""}
+];
+KB.pop(); /* remove guard duplicate */
+
+var CAPITALS = {nigeria:"Abuja",ghana:"Accra",kenya:"Nairobi","south africa":"Pretoria (executive capital)",egypt:"Cairo",morocco:"Rabat",ethiopia:"Addis Ababa",france:"Paris",germany:"Berlin",italy:"Rome",spain:"Madrid",portugal:"Lisbon","united kingdom":"London",england:"London",ireland:"Dublin",netherlands:"Amsterdam",belgium:"Brussels",switzerland:"Bern (de facto)",austria:"Vienna",poland:"Warsaw",ukraine:"Kyiv",russia:"Moscow",turkey:"Ankara",greece:"Athens",sweden:"Stockholm",norway:"Oslo",denmark:"Copenhagen",finland:"Helsinki",iceland:"Reykjavik","united states":"Washington, D.C.",usa:"Washington, D.C.",america:"Washington, D.C.",canada:"Ottawa",mexico:"Mexico City",brazil:"Brasília",argentina:"Buenos Aires",chile:"Santiago",peru:"Lima",colombia:"Bogotá",china:"Beijing",japan:"Tokyo","south korea":"Seoul",india:"New Delhi",pakistan:"Islamabad",bangladesh:"Dhaka",thailand:"Bangkok",vietnam:"Hanoi",indonesia:"Jakarta",malaysia:"Kuala Lumpur",singapore:"Singapore",philippines:"Manila",australia:"Canberra","new zealand":"Wellington","saudi arabia":"Riyadh",uae:"Abu Dhabi","united arab emirates":"Abu Dhabi",qatar:"Doha",iran:"Tehran",iraq:"Baghdad",israel:"Jerusalem"};
+
+function findKB(q){
+  var s = " " + q.toLowerCase() + " ";
+  for(var i=0;i<KB.length;i++){
+    for(var j=0;j<KB[i].k.length;j++){
+      if(s.indexOf(KB[i].k[j]) !== -1) return KB[i];
+    }
+  }
+  return null;
+}
+function kbReply(entry, simple){
+  var text = "### " + entry.t + "\n" + entry.d;
+  if(simple && entry.a) text += "\n\n**In simple terms:** " + entry.a;
+  if(entry.p.length) text += "\n\n" + entry.p.map(function(x){ return "- " + x; }).join("\n");
+  if(!simple && entry.a) text += "\n\n💡 " + entry.a;
+  text += "\n\nWant a quick quiz on this, or shall I go deeper?";
+  return {text:text, followups:["Quiz me on " + entry.t.toLowerCase(), "Explain " + entry.t.toLowerCase() + " simply", "Make flashcards for " + entry.t.toLowerCase()]};
+}
+
+/* ---------- helpers ---------- */
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function cap(s){ return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function cleanTopic(s){
+  return (s || "").replace(/[?.!]+$/,"").replace(/^(the|a|an)\s+/i,"").trim();
+}
+function topicAfter(q, patterns){
+  for(var i=0;i<patterns.length;i++){
+    var m = q.match(patterns[i]);
+    if(m && m[1]) return cleanTopic(m[1]);
+  }
+  return "";
+}
+
+/* ---------- maths (safe parser, no eval) ---------- */
+function evalMath(expr){
+  var tokens = expr.replace(/,/g,"").match(/(\d+\.?\d*|\.\d+|sqrt|pi|[+\-*/%^()])/gi);
+  if(!tokens) return null;
+  var pos = 0;
+  function peek(){ return tokens[pos]; }
+  function next(){ return tokens[pos++]; }
+  function parseExpr(){
+    var v = parseTerm();
+    while(peek() === "+" || peek() === "-"){ var op = next(); var r = parseTerm(); v = op === "+" ? v + r : v - r; }
+    return v;
+  }
+  function parseTerm(){
+    var v = parseFactor();
+    while(peek() === "*" || peek() === "/" || peek() === "%"){
+      var op = next(); var r = parseFactor();
+      v = op === "*" ? v * r : op === "/" ? v / r : v % r;
+    }
+    return v;
+  }
+  function parseFactor(){
+    var v = parseAtom();
+    while(peek() === "^"){ next(); v = Math.pow(v, parseAtom()); }
+    return v;
+  }
+  function parseAtom(){
+    var tk = next();
+    if(tk === undefined) throw new Error("end");
+    if(tk === "-") return -parseAtom();
+    if(tk === "+") return parseAtom();
+    if(tk === "("){ var v = parseExpr(); if(next() !== ")") throw new Error("paren"); return v; }
+    if(/^sqrt$/i.test(tk)){ if(next() !== "(") throw new Error("sqrt"); var s = parseExpr(); if(next() !== ")") throw new Error("paren"); return Math.sqrt(s); }
+    if(/^pi$/i.test(tk)) return Math.PI;
+    var n = parseFloat(tk);
+    if(isNaN(n)) throw new Error("num");
+    return n;
+  }
+  try{
+    var result = parseExpr();
+    if(pos !== tokens.length || !isFinite(result)) return null;
+    return Math.round(result * 1e10) / 1e10;
+  }catch(e){ return null; }
+}
+
+function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ var t=a%b; a=b; b=t; } return a||1; }
+function fmtNum(n){ return String(Math.round(n*10000)/10000); }
+function quadraticReply(q){
+  var s = q.toLowerCase().replace(/²/g,"^2").replace(/[−–]/g,"-").replace(/\s+/g,"")
+    .replace(/^(solve|findxfor|findtheroots?of)/,"");
+  var m = s.match(/^([+-]?\d*\.?\d*)x\^2([+-]\d*\.?\d*)x([+-]\d+\.?\d*)=0$/);
+  var a,b,c;
+  if(m){
+    a = (m[1]===""||m[1]==="+")?1:(m[1]==="-"?-1:parseFloat(m[1]));
+    b = (m[2]==="+"?1:(m[2]==="-"?-1:parseFloat(m[2])));
+    c = parseFloat(m[3]);
+  } else {
+    var m2 = s.match(/^([+-]?\d*\.?\d*)x\^2([+-]\d+\.?\d*)=0$/);
+    if(!m2) return null;
+    a = (m2[1]===""||m2[1]==="+")?1:(m2[1]==="-"?-1:parseFloat(m2[1]));
+    b = 0; c = parseFloat(m2[2]);
+  }
+  if(!a) return null;
+  var disc = b*b - 4*a*c;
+  var eq = (a===1?"":a===-1?"−":a) + "x² " + (b===0?"":(b>0?"+ ":"− ") + (Math.abs(b)===1?"":Math.abs(b)) + "x ") +
+           (c>0?"+ ":"− ") + Math.abs(c) + " = 0";
+  var head = "Solving **" + eq + "** step by step:\n\n" +
+    "Here a = " + a + ", b = " + b + ", c = " + c + ". Use the quadratic formula:\n\n" +
+    "x = (−b ± √(b² − 4ac)) ÷ 2a\n\n" +
+    "1. Discriminant: b² − 4ac = (" + b + ")² − 4(" + a + ")(" + c + ") = **" + fmtNum(disc) + "**\n";
+  if(disc < 0){
+    return {text:head + "2. The discriminant is negative, so the curve never crosses the x-axis.\n\n**There are no real solutions.**",
+      followups:["Explain quadratic equations","Quiz me on maths"]};
+  }
+  var root = Math.sqrt(disc);
+  var x1 = (-b + root)/(2*a), x2 = (-b - root)/(2*a);
+  var body = "2. x = (" + (-b) + " ± √" + fmtNum(disc) + ") ÷ " + (2*a) + "\n";
+  if(disc === 0){
+    body += "\n**x = " + fmtNum(x1) + "** (one repeated root — the curve just touches the x-axis).";
+  } else {
+    body += "3. x = (" + (-b) + " + " + fmtNum(root) + ") ÷ " + (2*a) + " = **" + fmtNum(x1) + "**\n" +
+            "4. x = (" + (-b) + " − " + fmtNum(root) + ") ÷ " + (2*a) + " = **" + fmtNum(x2) + "**\n\n" +
+            "**Answer: x = " + fmtNum(x1) + " or x = " + fmtNum(x2) + "**\n\n" +
+            "Check by substituting back: " + a + "(" + fmtNum(x1) + ")² + " + b + "(" + fmtNum(x1) + ") + " + c + " = " +
+            fmtNum(a*x1*x1 + b*x1 + c) + " ✓";
+  }
+  return {text:head + body, followups:["Explain quadratic equations","Solve x^2 - 5x + 6 = 0","Quiz me on maths"]};
+}
+function fractionReply(q){
+  var s = q.toLowerCase().trim();
+  var of = s.match(/(\d+)\s*\/\s*(\d+)\s+of\s+(\d+\.?\d*)/);
+  if(of){
+    var n=+of[1], d=+of[2], amt=parseFloat(of[3]);
+    var val = amt/d*n;
+    return {text:"**" + n + "/" + d + " of " + amt + " = " + fmtNum(val) + "**\n\nWorking: divide by the denominator, then multiply by the numerator.\n\n" + amt + " ÷ " + d + " = " + fmtNum(amt/d) + ", then " + fmtNum(amt/d) + " × " + n + " = **" + fmtNum(val) + "**.",
+      followups:["Explain fractions simply","Quiz me on fractions"]};
+  }
+  var simp = s.match(/simplif\w*\s+(?:the fraction\s+)?(\d+)\s*\/\s*(\d+)/);
+  if(simp){
+    var sn=+simp[1], sd=+simp[2], g=gcd(sn,sd);
+    return {text:"**" + sn + "/" + sd + " = " + (sn/g) + "/" + (sd/g) + "**\n\nBoth numbers divide by their highest common factor, " + g + ": " + sn + " ÷ " + g + " = " + (sn/g) + " and " + sd + " ÷ " + g + " = " + (sd/g) + ".",
+      followups:["Explain fractions simply","Quiz me on fractions"]};
+  }
+  var m = s.replace(/^(what is|calculate|solve|work out)\s+/,"").replace(/[?=]/g,"").trim()
+    .match(/^(-?\d+)\s*\/\s*(\d+)\s*([+\-*/x×÷])\s*(-?\d+)\s*\/\s*(\d+)$/);
+  if(!m) return null;
+  var a=+m[1], b=+m[2], op=m[3], c=+m[4], d=+m[5];
+  if(!b || !d) return null;
+  var rn, rd, steps;
+  if(op==="+" || op==="-"){
+    var lcm = b*d/gcd(b,d);
+    var a2 = a*(lcm/b), c2 = c*(lcm/d);
+    rn = op==="+" ? a2+c2 : a2-c2; rd = lcm;
+    steps = "1. Make the denominators the same (lowest common multiple of " + b + " and " + d + " is " + lcm + "): " +
+      a + "/" + b + " = " + a2 + "/" + lcm + " and " + c + "/" + d + " = " + c2 + "/" + lcm + "\n" +
+      "2. " + (op==="+"?"Add":"Subtract") + " the numerators: " + a2 + " " + op + " " + (c2<0?"("+c2+")":c2) + " = " + rn + ", over " + lcm;
+  } else if(op==="*" || op==="x" || op==="×"){
+    rn = a*c; rd = b*d;
+    steps = "Multiply straight across: numerators " + a + " × " + c + " = " + rn + "; denominators " + b + " × " + d + " = " + rd;
+  } else {
+    rn = a*d; rd = b*c;
+    steps = "Flip the second fraction and multiply: " + a + "/" + b + " × " + d + "/" + c +
+      " — numerators " + a + " × " + d + " = " + rn + "; denominators " + b + " × " + c + " = " + rd;
+  }
+  var g2 = gcd(rn, rd), sn2 = rn/g2, sd2 = rd/g2;
+  if(sd2 < 0){ sn2 = -sn2; sd2 = -sd2; }
+  var ans = sd2 === 1 ? String(sn2) : sn2 + "/" + sd2;
+  var simplifyNote = g2 > 1 ? "\n3. Simplify by dividing top and bottom by " + g2 + ": **" + ans + "**" : "";
+  return {text:"**" + a + "/" + b + " " + op.replace("*","×").replace("/","÷") + " " + c + "/" + d + " = " + ans + "**\n\n" + steps + simplifyNote,
+    followups:["Explain fractions simply","Quiz me on fractions","What is 3/4 of 20?"]};
+}
+function derivativeReply(q){
+  var s = q.toLowerCase().replace(/²/g,"^2");
+  var m = s.match(/derivative of (.+?)[?.!]*$/);
+  if(!m) return null;
+  var expr = m[1].replace(/\s+/g,"");
+  var terms = expr.match(/[+-]?[^+-]+/g);
+  if(!terms) return null;
+  var out = [], ok = true;
+  terms.forEach(function(term){
+    var tm = term.match(/^([+-]?\d*\.?\d*)x(?:\^(\d+))?$/);
+    if(tm){
+      var coef = (tm[1]===""||tm[1]==="+")?1:(tm[1]==="-"?-1:parseFloat(tm[1]));
+      var power = tm[2] ? parseInt(tm[2],10) : 1;
+      var nc = coef*power, np = power-1;
+      out.push((nc<0?"− ":"+ ") + (Math.abs(nc)===1 && np>0 ? "" : Math.abs(nc)) + (np===0?"":np===1?"x":"x^"+np));
+    } else if(/^[+-]?\d+\.?\d*$/.test(term)){
+      /* constant -> 0 */
+    } else ok = false;
+  });
+  if(!ok) return null;
+  var result = out.join(" ").replace(/^\+ /,"").trim() || "0";
+  return {text:"The derivative of **" + m[1].trim() + "** is **" + result + "**.\n\nUsing the power rule — bring the power down as a multiplier, then reduce the power by 1 (constants differentiate to 0).",
+    followups:["Explain calculus simply","Quiz me on maths"]};
+}
+
+function mathReply(q){
+  var quad = quadraticReply(q); if(quad) return quad;
+  var frac = fractionReply(q); if(frac) return frac;
+  var deriv = derivativeReply(q); if(deriv) return deriv;
+  var s = q.toLowerCase().replace(/[−–]/g,"-").replace(/×/g,"*").replace(/÷/g,"/").replace(/\bx\b/g,"*");
+  var pct = s.match(/(\d+\.?\d*)\s*%\s*of\s*(\d+\.?\d*)/);
+  if(pct){
+    var val = parseFloat(pct[1]) / 100 * parseFloat(pct[2]);
+    return {text:"**" + pct[1] + "% of " + pct[2] + " = " + (Math.round(val*100)/100) + "**\n\nWorking: " + pct[1] + " ÷ 100 × " + pct[2] + " = " + (Math.round(val*100)/100) + ".",
+      followups:["Quiz me on maths","What is 15% of 240?","Explain percentages simply"]};
+  }
+  var eq = s.match(/(-?\d*\.?\d*)\s*x\s*([+-])\s*(\d+\.?\d*)\s*=\s*(-?\d+\.?\d*)/);
+  if(eq){
+    var a = eq[1] === "" || eq[1] === "-" ? (eq[1] === "-" ? -1 : 1) : parseFloat(eq[1]);
+    var b = (eq[2] === "-" ? -1 : 1) * parseFloat(eq[3]);
+    var c = parseFloat(eq[4]);
+    var x = (c - b) / a;
+    return {text:"Let's solve **" + a + "x " + (b>=0?"+":"−") + " " + Math.abs(b) + " = " + c + "**:\n\n1. Move the number across: " + a + "x = " + c + " " + (b>=0?"−":"+") + " " + Math.abs(b) + " = " + (c-b) + "\n2. Divide both sides by " + a + ": **x = " + (Math.round(x*1000)/1000) + "**",
+      followups:["Quiz me on maths","Explain algebra simply","Solve 3x + 5 = 20"]};
+  }
+  var exprMatch = s.replace(/^(what is|calculate|compute|solve|how much is)\s+/,"").replace(/[?=]/g,"").trim();
+  if(/^[\d\s.+\-*/%^()sqrtpi]+$/.test(exprMatch) && /\d/.test(exprMatch) && /[+\-*/%^]|sqrt/.test(exprMatch)){
+    var ans = evalMath(exprMatch);
+    if(ans !== null){
+      return {text:"**" + exprMatch.replace(/\*/g," × ").replace(/\//g," ÷ ") + " = " + ans + "** 🧮",
+        followups:["Quiz me on maths","What is 15% of 240?","Help me learn"]};
+    }
+  }
+  return null;
+}
+function convertReply(q){
+  var s = q.toLowerCase();
+  var m = s.match(/(-?\d+\.?\d*)\s*(km|kilometres|kilometers|miles|mi|kg|kilograms|lb|lbs|pounds|°c|celsius|°f|fahrenheit|metres|meters|feet|ft|cm|inches|inch|gb|mb|hours|minutes|litres|liters|gallons)\b/);
+  if(!m) return null;
+  var v = parseFloat(m[1]), u = m[2], out = null;
+  var table = {
+    "km":[0.621371,"miles"],"kilometres":[0.621371,"miles"],"kilometers":[0.621371,"miles"],
+    "miles":[1.60934,"km"],"mi":[1.60934,"km"],
+    "kg":[2.20462,"lb"],"kilograms":[2.20462,"lb"],
+    "lb":[0.453592,"kg"],"lbs":[0.453592,"kg"],"pounds":[0.453592,"kg"],
+    "metres":[3.28084,"feet"],"meters":[3.28084,"feet"],
+    "feet":[0.3048,"metres"],"ft":[0.3048,"metres"],
+    "cm":[0.393701,"inches"],"inches":[2.54,"cm"],"inch":[2.54,"cm"],
+    "gb":[1024,"MB"],"mb":[1/1024,"GB"],
+    "hours":[60,"minutes"],"minutes":[1/60,"hours"],
+    "litres":[0.264172,"US gallons"],"liters":[0.264172,"US gallons"],"gallons":[3.78541,"litres"]
+  };
+  if(u === "°c" || u === "celsius") out = [v * 9/5 + 32, "°F"];
+  else if(u === "°f" || u === "fahrenheit") out = [(v - 32) * 5/9, "°C"];
+  else if(table[u]) out = [v * table[u][0], table[u][1]];
+  if(!out) return null;
+  var rounded = Math.round(out[0] * 100) / 100;
+  return {text:"**" + v + " " + u + " = " + rounded + " " + out[1] + "**",
+    followups:["Ask anything","Quiz me on maths","Help me learn"]};
+}
+
+/* ---------- quiz ---------- */
+function makeQuiz(topic){
+  var t = (topic || "").toLowerCase();
+  if(/math/.test(t)){
+    var qs = [];
+    for(var i=0;i<5;i++){
+      var a = 3 + Math.floor(Math.random()*40), b = 2 + Math.floor(Math.random()*30);
+      var kind = i % 3;
+      if(kind === 0) qs.push({q:"What is " + a + " + " + b + "?", accept:[String(a+b)], why:a + " + " + b + " = " + (a+b)});
+      else if(kind === 1){ var x = 2+Math.floor(Math.random()*11), y = 2+Math.floor(Math.random()*11);
+        qs.push({q:"What is " + x + " × " + y + "?", accept:[String(x*y)], why:x + " × " + y + " = " + (x*y)}); }
+      else qs.push({q:"What is " + (a+b) + " − " + b + "?", accept:[String(a)], why:(a+b) + " − " + b + " = " + a});
+    }
+    return {label:"maths", questions:qs};
+  }
+  if(/fraction/.test(t)){
+    return {label:"fractions", questions:[
+      {q:"What is 1/2 + 1/4? (Write it as a fraction, e.g. 3/4)", accept:["3/4"], why:"Make denominators the same: 1/2 = 2/4, so 2/4 + 1/4 = **3/4**."},
+      {q:"Simplify 6/8 to its lowest terms.", accept:["3/4"], why:"Divide top and bottom by 2: 6/8 = **3/4**."},
+      {q:"What is 3/4 of 20?", accept:["15"], why:"20 ÷ 4 = 5, then 5 × 3 = **15**."},
+      {q:"What is 2/3 × 3/5? (Simplify your answer)", accept:["2/5"], why:"Multiply across: 6/15, which simplifies to **2/5**."},
+      {q:"Which is bigger, 2/3 or 3/5?", accept:["2/3"], why:"With denominator 15: 2/3 = 10/15 and 3/5 = 9/15, so **2/3** is bigger."}
+    ]};
+  }
+  if(/cod|program|unity|c#|javascript|python/.test(t)){
+    return {label:"coding", questions:[
+      {q:"What do we call a named box that stores a value in code?", accept:["variable"], why:"A **variable** stores a value you can reuse and change."},
+      {q:"Which structure repeats code while a condition is true — a loop or a variable?", accept:["loop"], why:"A **loop** repeats code until its condition becomes false."},
+      {q:"In most languages, what symbol starts a single-line comment in C# and JavaScript?", accept:["//","slash"], why:"`//` starts a comment — the computer ignores the rest of that line."},
+      {q:"What is a reusable block of code that performs one job called?", accept:["function","method"], why:"A **function** (or method) packages code so you can call it whenever needed."},
+      {q:"True or false: an array can hold many values in order.", accept:["true","yes"], why:"True — an array is an ordered list of values."}
+    ]};
+  }
+  if(/3d|blender|rig|model|uv|texture/.test(t)){
+    return {label:"3D art", questions:[
+      {q:"What is the process of flattening a 3D model so a 2D texture can wrap it called?", accept:["uv","unwrap","unwrapping"], why:"**UV unwrapping** flattens the surface into a 2D map for texturing."},
+      {q:"What do we add inside a character so it can bend and animate?", accept:["rig","bones","skeleton","armature"], why:"A **rig** (bones/armature) lets the mesh deform and animate."},
+      {q:"Which map fakes surface bumps using light, without extra geometry?", accept:["normal"], why:"A **normal map** fakes fine detail with light and shading."},
+      {q:"What is reducing a high-poly sculpt into clean, game-ready topology called?", accept:["retopology","retopo"], why:"**Retopology** rebuilds clean edge flow for animation and games."},
+      {q:"In PBR texturing, which map controls how rough or shiny a surface is?", accept:["roughness"], why:"The **roughness map** — low roughness = shiny, high = matte."}
+    ]};
+  }
+  if(/science|biology|physics|chemistry/.test(t)){
+    return {label:"science", questions:[
+      {q:"Which gas do plants absorb from the air for photosynthesis?", accept:["carbon dioxide","co2"], why:"Plants absorb **carbon dioxide** and release oxygen."},
+      {q:"What force pulls objects toward Earth?", accept:["gravity"], why:"**Gravity** — Earth's mass pulling everything toward its centre."},
+      {q:"What is H₂O more commonly known as?", accept:["water"], why:"H₂O is **water** — two hydrogen atoms and one oxygen."},
+      {q:"Which planet is known as the Red Planet?", accept:["mars"], why:"**Mars**, coloured by iron oxide (rust) dust."},
+      {q:"What part of the cell produces most of its energy?", accept:["mitochondria","mitochondrion"], why:"The **mitochondria** — the cell's power station."}
+    ]};
+  }
+  var entry = findKB(t);
+  if(entry){
+    return {label:entry.t, questions:[
+      {q:"In your own words, what is " + entry.t.toLowerCase() + "? (A sentence is fine)", accept:entry.t.toLowerCase().split(" "), open:true, why:entry.d},
+      {q:"What's one key fact you remember about " + entry.t.toLowerCase() + "?", accept:[], open:true, why:entry.p[0] ? entry.p[0].replace(/\*\*/g,"") : entry.d},
+      {q:"Can you give a real-life example or analogy for " + entry.t.toLowerCase() + "?", accept:[], open:true, why:entry.a || entry.d}
+    ]};
+  }
+  var name = topic ? cap(topic) : "general knowledge";
+  return {label:name, questions:[
+    {q:"In your own words, what is " + name.toLowerCase() + " and why does it matter?", accept:[], open:true, why:"A strong answer names what it is, how it works, and one example."},
+    {q:"What's one important term or idea inside " + name.toLowerCase() + ", and what does it mean?", accept:[], open:true, why:"Naming key terms is how you check real understanding."},
+    {q:"Give one real-life example connected to " + name.toLowerCase() + ".", accept:[], open:true, why:"Examples turn memorised facts into usable knowledge."}
+  ]};
+}
+function quizStep(answer){
+  var current = quiz.questions[quiz.index];
+  var a = answer.toLowerCase().trim();
+  var correct;
+  if(current.open) correct = a.split(/\s+/).length >= 4;
+  else correct = current.accept.some(function(x){ return a.indexOf(x) !== -1; });
+  if(correct) quiz.score++;
+  var feedback = (correct ? "✅ **Correct!** " : "💡 **Not quite.** ") + current.why;
+  quiz.index++;
+  if(quiz.index >= quiz.questions.length){
+    var total = quiz.questions.length, score = quiz.score, label = quiz.label;
+    quiz = null;
+    var verdict = score === total ? "Perfect score — outstanding! 🏆" :
+      score >= total * 0.6 ? "Great work — you clearly know this. 🎉" :
+      "Good effort — every miss is a lesson locked in. 💪";
+    return {text:feedback + "\n\n### Quiz complete: " + score + "/" + total + " on " + label + "\n" + verdict,
+      followups:["Quiz me on " + label, "Help me learn", "Make flashcards for " + label]};
+  }
+  return {text:feedback + "\n\n**Question " + (quiz.index+1) + " of " + quiz.questions.length + ":** " + quiz.questions[quiz.index].q,
+    followups:["Stop the quiz"]};
+}
+
+/* ---------- writing generators ---------- */
+function writeReply(q){
+  var s = q.toLowerCase();
+  var topic = topicAfter(q, [/caption for (.+)/i, /caption about (.+)/i, /email (?:to|about|for) (.+)/i,
+    /story about (.+)/i, /poem about (.+)/i, /bio for (.+)/i, /essay (?:on|about) (.+)/i,
+    /write (?:me )?(?:a |an )?[\w ]*?(?:for|about|on) (.+)/i]) || "your project";
+  topic = topic.replace(/^(my|a|an|the)\s+/i,"");
+  if(/^(me|something|anything|it|this)$/i.test(topic)) topic = "your project";
+  if(/caption|instagram|x post|tweet|social/.test(s)){
+    var artTopic = /3d|game|character|blender|unity|unreal|roblox|art/.test((s + " " + topic).toLowerCase());
+    var tags = artTopic ? "#3DArt #GameDev #CharacterArt #Blender3D #UnrealEngine #Unity3D #DigitalArt" : "#NewPost #DailyLife #Motivation #Community";
+    var third = artTopic ? "3. \"Every polygon has a purpose. Meet my latest: " + topic + " 🎮\"" : "3. \"Small steps, big progress. " + cap(topic) + " ✨\"";
+    return {text:"Here are caption options for **" + topic + "** — pick your favourite:\n\n1. \"New work just dropped 🔥 " + cap(topic) + " — built with patience, detail and a lot of coffee.\"\n2. \"From an idea to this. " + cap(topic) + " is finally here ✨\"\n" + third + "\n\n**Hashtags:** " + tags + "\n\nWant a shorter, funnier or more professional version?",
+      followups:["Make it shorter","Make it funnier","Brainstorm ideas"]};
+  }
+  if(/shorter/.test(s) && lastTopic){
+    return {text:"Short version: \"**" + cap(lastTopic) + "** — fresh from the workshop 🔥 Thoughts?\" #3DArt #GameDev",
+      followups:["Write a caption for my new 3D character","Brainstorm ideas","Ask anything"]};
+  }
+  if(/funnier|funny/.test(s)){
+    return {text:"Funny version: \"I told my computer to make " + (lastTopic || "this") + "… it said 'say less' 😂🔥 Rate it 1–10, wrong answers only.\"",
+      followups:["Write a caption for my new 3D character","Tell me a joke","Brainstorm ideas"]};
+  }
+  if(/email|mail/.test(s)){
+    return {text:"Here's a clean, professional email about **" + topic + "**:\n\n---\n**Subject:** " + cap(topic) + "\n\nHello,\n\nI hope you're doing well. I'm writing regarding " + topic + ". I'd love the opportunity to discuss how I can help and what the next steps could look like.\n\nI'm available to start right away and happy to share examples of my work. Please let me know a time that suits you.\n\nThank you for your time and consideration.\n\nBest regards,\n[Your name]\n---\n\nWant a shorter or more formal version?",
+      followups:["Write a caption for my new 3D character","Help me learn","Ask anything"]};
+  }
+  if(/bio|profile/.test(s)){
+    if(/3d|character|rigg|blender|unity|unreal|artist/.test((s + " " + topic).toLowerCase())){
+      return {text:"Here's a bio for **" + topic + "**:\n\n\"3D Character Artist & Rigger 🎮 I build game-ready characters, textures and rigs for Unity & Unreal Engine. Turning ideas into characters players remember. Commissions open — DM to start.\"\n\nShorter version:\n\"Miimfos | 3D Character, Texture & Rigging Artist — Unity & Unreal. Commissions open ✨\"",
+        followups:["Brainstorm ideas","Ask anything"]};
+    }
+    return {text:"Here's a bio for **" + topic + "**:\n\n\"" + cap(topic) + " — focused on learning, building and delivering quality work. Open to opportunities and collaborations. DM to connect.\"\n\nShorter version:\n\"" + cap(topic) + " | Learning · Building · Growing ✨\"\n\nTell me your name, what you do and who it's for, and I'll make it sound exactly like you.",
+      followups:["Brainstorm ideas","Ask anything"]};
+  }
+  if(/story/.test(s)){
+    return {text:"### The Tale of " + cap(topic) + "\n\nOn the last night of the rainy season, when the city lights blurred gold on wet streets, it began. Nobody believed the stories about " + topic + " — until the door that had been sealed for a hundred years opened by itself, and something inside whispered a name.\n\nWhat happened next changed everything…\n\nWant me to continue it, make it scarier, or give it a happier ending?",
+      followups:["Continue the story","Brainstorm ideas for a game","Write a poem about the moon"]};
+  }
+  if(/continue/.test(s)){
+    return {text:"The whisper came again — softer this time, almost kind. She stepped closer, heart hammering, and saw that the thing inside wasn't a monster at all. It was a guardian, ancient and tired, waiting for someone brave enough to ask the right question.\n\nShe asked what it was protecting.\n\nIt smiled. \"The way home.\"\n\nWant the next chapter, or a plot twist?",
+      followups:["Brainstorm ideas for a game","Write a story about a brave robot","Ask anything"]};
+  }
+  if(/poem/.test(s)){
+    return {text:"### " + cap(topic) + "\n\nIt rises quiet over sleeping streets,\na silver coin the night repeats.\nIt watches dreams in windows bright,\nand keeps our secrets through the night.\n\nSo look up when the world feels small —\n" + cap(topic) + " has room for us all. 🌙",
+      followups:["Write a story about a brave robot","Brainstorm ideas","Ask anything"]};
+  }
+  if(/essay/.test(s)){
+    return {text:"Here's a strong essay structure on **" + topic + "**:\n\n### Introduction\nHook the reader with a surprising fact or question about " + topic + ", then state your main argument in one clear sentence.\n\n### Body paragraphs (aim for 3)\n1. Your strongest point, with evidence and an example\n2. A second angle — causes, effects or comparisons\n3. Address the opposing view fairly, then answer it\n\n### Conclusion\nRestate your argument in fresh words and end with why " + topic + " matters today.\n\nWant me to draft the introduction next?",
+      followups:["Help me learn","Explain " + topic + " simply","Ask anything"]};
+  }
+  if(/birthday/.test(s)){
+    return {text:"Here's a warm birthday message:\n\n\"Happy birthday! 🎂 Wishing you a year as brilliant as you are — good health, big wins, and people who celebrate you properly. Enjoy your day to the fullest! 🎉\"\n\nWant it funnier, shorter, or for someone specific?",
+      followups:["Make it funnier","Write a caption for my new 3D character","Ask anything"]};
+  }
+  if(/apolog|sorry/.test(s)){
+    return {text:"A sincere apology that actually lands:\n\n\"I'm really sorry. I understand what I did hurt you, and there's no excuse I want to hide behind. You deserved better from me. I'm working on making sure it doesn't happen again, and I hope we can talk when you're ready.\"\n\nKey ingredients: name it, own it, no excuses, show change.",
+      followups:["Write an email to a client","Ask anything","Help me learn"]};
+  }
+  if(/resume|cv|cover letter/.test(s)){
+    if(/3d|character|rigg|blender|unity|unreal|artist/.test((s + " " + topic).toLowerCase())){
+      return {text:"Strong resume bullets for a 3D artist:\n\n- Modelled, textured and rigged game-ready characters for Unity and Unreal Engine pipelines\n- Delivered commissions on schedule with clean topology and optimised UVs\n- Created PBR textures and materials that hold up in real-time lighting\n- Collaborated with clients from concept to final delivery, with revision rounds\n\nTip: add numbers wherever you can — polycounts, turnaround days, projects shipped.",
+        followups:["Brainstorm ideas","Ask anything"]};
+    }
+    return {text:"Strong resume bullets for **" + topic + "**:\n\n- Delivered quality work on schedule, from planning to final submission\n- Researched, analysed and presented findings clearly in writing\n- Collaborated with team members and responded well to feedback\n- Used digital tools confidently for documentation and presentation\n\nTip: add numbers wherever you can — results achieved, people reached, time saved. Tell me the job or field and I'll tailor every bullet to it.",
+      followups:["Brainstorm ideas","Ask anything"]};
+  }
+  if(/quote|motivat/.test(s)){
+    return {text:pick([
+      "\"Discipline is choosing what you want most over what you want now.\" 💪",
+      "\"Small progress every day beats waiting for the perfect day.\" 🌱",
+      "\"Your only competition is who you were yesterday.\" 🔥",
+      "\"Done is better than perfect — ship it, then improve it.\" 🚀"]),
+      followups:["Brainstorm ideas","Help me learn","Ask anything"]};
+  }
+  var subject = (topic && topic !== "your project") ? topic : "your topic";
+  return {text:"Here's a ready-to-edit draft on **" + subject + "** ✍️\n\n### " + cap(subject) + "\n\n" + cap(subject) + " matters because it affects real people and real outcomes, yet it is often discussed without clear evidence or a practical plan. This piece sets out what " + subject + " involves, why it deserves attention now, and what a sensible next step looks like.\n\nFirst, the background: " + subject + " did not appear from nowhere. Understanding where it came from — the needs, pressures and decisions behind it — explains both its strengths and its weaknesses today.\n\nSecond, the evidence: the strongest case rests on observable results rather than opinion. Where " + subject + " has been tried carefully, the outcomes can be measured, compared and improved; where it has been rushed, the same avoidable problems tend to repeat.\n\nIn conclusion, " + subject + " is worth taking seriously, provided it is approached with clear goals, honest evidence and steady follow-through. Done that way, it stops being an abstract idea and becomes something that genuinely helps.\n\nTell me who this is for and how long it should be, and I'll rewrite it in exactly that style.",
+    followups:["Brainstorm ideas","Ask anything"]};
+}
+
+/* ---------- brainstorm ---------- */
+function brainstormReply(q){
+  var topic = topicAfter(q, [/ideas for (.+)/i, /brainstorm (?:ideas )?(?:for|about|on) (.+)/i, /brainstorm (.+?) ideas/i, /ideas about (.+)/i]) || "your next project";
+  var s = (q + " " + topic).toLowerCase();
+  var ideas;
+  if(/game/.test(s)) ideas = [
+    "**One-button hero:** a character who can only jump — every level is a rhythm puzzle",
+    "**Swap worlds:** press a button to flip between a bright world and its shadow version",
+    "**Tiny giant:** you're a small creature moving furniture-sized objects to solve rooms",
+    "**Time courier:** deliver packages across a city where time freezes when you stop moving",
+    "**Boss rush café:** serve drinks to monsters; each order is a mini-boss fight",
+    "**Gravity garden:** grow plants that bend gravity around them to reach new areas",
+    "**Echo thief:** you can only move while making noise — silence is danger",
+    "**Co-op shadow:** one player controls the hero, the other controls their shadow"];
+  else if(/business|money|sell|shop|brand/.test(s)) ideas = [
+    "**Niche service:** one specific offer for one specific customer (e.g. rigging only, for indie devs)",
+    "**Asset packs:** sell ready-made characters/props so work earns while you sleep",
+    "**Before/after content:** show transformations to prove skill fast",
+    "**Bundle deals:** character + rig + textures as one premium package",
+    "**Limited slots:** '2 commission slots this month' creates urgency",
+    "**Teach it:** mini tutorials or a paid course once you have an audience",
+    "**Partner up:** team with someone whose skills complement yours and offer a complete package",
+    "**Subscription care:** monthly asset drops for returning clients"];
+  else if(/content|video|youtube|tiktok|post|social/.test(s)) ideas = [
+    "**Before and after:** show the transformation, not just the result",
+    "**Teach one thing:** a 60-second lesson your audience can use today",
+    "**Myth vs fact:** correct a common mistake in your field",
+    "**One topic, three levels:** beginner, intermediate and advanced takes",
+    "**Client brief challenge:** build whatever the top comment says",
+    "**Mistakes I made:** honest lessons get saved and shared",
+    "**Day in the life:** studio routine with real deadlines",
+    "**Before/after textures:** grey model to full PBR reveal"];
+  else if(/character|art|draw|model|3d/.test(s)) ideas = [
+    "**Cyberpunk street medic** with glowing gear and a drone companion",
+    "**Ancient guardian** made of stone, moss and gold cracks",
+    "**Pirate captain** reimagined in a sci-fi universe",
+    "**Cute robot** learning human emotions, expressive face screen",
+    "**Desert nomad warrior** with layered cloth and weathered armour",
+    "**Mushroom forest sprite** — tiny, glowing, mischievous",
+    "**Knight of the Ember Order** with a living-flame sword",
+    "**Retro arcade hero** brought into modern 3D"];
+  else ideas = [
+    "**Start tiny:** the smallest version of " + topic + " you could finish this week",
+    "**Flip it:** imagine " + topic + " working the opposite way, then borrow the best parts",
+    "**Combine two worlds:** merge " + topic + " with something you already love",
+    "**Teach it:** explaining " + topic + " to others forces mastery",
+    "**30-day challenge:** a little of " + topic + " every day, tracked publicly",
+    "**Find the audience:** go where people who already care about " + topic + " gather, and show up consistently",
+    "**Steal like an artist:** study the best example of " + topic + ", then add your twist",
+    "**Track progress:** points, milestones and rewards around " + topic];
+  return {text:"Here are ideas for **" + topic + "** 💡\n\n" + ideas.map(function(x,i){ return (i+1) + ". " + x; }).join("\n") + "\n\nWant me to expand one of these into a full plan?",
+    followups:["Brainstorm ideas for content","Brainstorm ideas for a business","Ask anything"]};
+}
+
+/* ---------- coding ---------- */
+function codingReply(q){
+  var s = q.toLowerCase();
+  if(/unity|movement|character controller/.test(s) && !/unreal/.test(s)){
+    return {text:"Here's a clean Unity character movement script in C# 🎮\n\n```csharp\nusing UnityEngine;\n\npublic class PlayerMovement : MonoBehaviour\n{\n    public float speed = 6f;\n    public float jumpForce = 7f;\n    private Rigidbody rb;\n    private bool grounded;\n\n    void Start() { rb = GetComponent<Rigidbody>(); }\n\n    void Update()\n    {\n        float x = Input.GetAxis(\"Horizontal\");\n        float z = Input.GetAxis(\"Vertical\");\n        Vector3 move = transform.right * x + transform.forward * z;\n        rb.linearVelocity = new Vector3(move.x * speed, rb.linearVelocity.y, move.z * speed);\n\n        if (Input.GetButtonDown(\"Jump\") && grounded)\n            rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);\n    }\n\n    void OnCollisionStay() { grounded = true; }\n    void OnCollisionExit() { grounded = false; }\n}\n```\n\nAttach it to your player, add a **Rigidbody** and a **Collider**, and you're moving. Want mouse-look camera code to go with it?",
+      followups:["Unity camera look code","Explain variables simply","Help with coding"]};
+  }
+  if(/camera/.test(s)){
+    return {text:"Mouse-look camera for Unity:\n\n```csharp\nusing UnityEngine;\n\npublic class MouseLook : MonoBehaviour\n{\n    public float sensitivity = 2f;\n    private float pitch = 0f;\n\n    void Start() { Cursor.lockState = CursorLockMode.Locked; }\n\n    void Update()\n    {\n        float mouseX = Input.GetAxis(\"Mouse X\") * sensitivity;\n        float mouseY = Input.GetAxis(\"Mouse Y\") * sensitivity;\n        transform.parent.Rotate(Vector3.up * mouseX);\n        pitch = Mathf.Clamp(pitch - mouseY, -80f, 80f);\n        transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);\n    }\n}\n```\n\nPut the camera as a child of the player, attach this script, and look around freely.",
+      followups:["Give me Unity movement code in C#","Help with coding","3D art help"]};
+  }
+  if(/unreal|blueprint/.test(s)){
+    return {text:"For Unreal, here's the classic Blueprint character setup 🟦\n\n1. Create a **Character Blueprint** (it comes with movement built in)\n2. In the **Event Graph**, add **Input Axis MoveForward** → **Add Movement Input** with the actor's forward vector\n3. Same for **MoveRight** with the right vector\n4. Add **Input Axis Turn** → **Add Controller Yaw Input** for mouse look\n5. Set your mesh and animation Blueprint in the Components panel\n\nIn C++, the same logic lives in `SetupPlayerInputComponent` with `BindAxis`. Want the full C++ version, or help wiring an animation Blueprint?",
+      followups:["Give me Unity movement code in C#","3D art help","Help with coding"]};
+  }
+  if(/roblox|luau/.test(s)){
+    return {text:"Here's a Roblox leaderstats + coins script in Luau 🟥\n\n```lua\nlocal Players = game:GetService(\"Players\")\n\nPlayers.PlayerAdded:Connect(function(player)\n    local leaderstats = Instance.new(\"Folder\")\n    leaderstats.Name = \"leaderstats\"\n    leaderstats.Parent = player\n\n    local coins = Instance.new(\"IntValue\")\n    coins.Name = \"Coins\"\n    coins.Value = 100\n    coins.Parent = leaderstats\nend)\n```\n\nPut it in **ServerScriptService**. Players join with 100 coins shown on the leaderboard. Want a shop system to spend them?",
+      followups:["Help with coding","Brainstorm ideas for a game","3D art help"]};
+  }
+  if(/blender.*(script|python|addon)|python.*blender/.test(s)){
+    return {text:"A handy Blender Python starter — batch-rename selected objects:\n\n```python\nimport bpy\n\nfor i, obj in enumerate(bpy.context.selected_objects, 1):\n    obj.name = f\"Prop_{i:02d}\"\n\nprint(\"Renamed\", len(bpy.context.selected_objects), \"objects\")\n```\n\nPaste it in Blender's **Scripting** workspace and hit Run. Great for keeping exports tidy for Unity/Unreal. Want an auto-export script next?",
+      followups:["3D art help","Help with coding","Ask anything"]};
+  }
+  if(/html|website|web page|css/.test(s)){
+    return {text:"A minimal web page to start from:\n\n```html\n<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My Page</title>\n  <style>\n    body { font-family: sans-serif; background:#0b1230; color:#eef2ff;\n           display:grid; place-items:center; min-height:100vh; margin:0; }\n    button { background:#6366f1; color:white; border:none;\n             padding:12px 24px; border-radius:999px; cursor:pointer; }\n  </style>\n</head>\n<body>\n  <main>\n    <h1>Hello, world 👋</h1>\n    <button onclick=\"this.textContent='It works!'\">Click me</button>\n  </main>\n</body>\n</html>\n```\n\nSave it as `index.html` and open it in a browser. Want me to add a form, a gallery, or a dark-mode toggle?",
+      followups:["Help with coding","Explain APIs simply","Brainstorm ideas"]};
+  }
+  if(/python/.test(s)){
+    return {text:"Python basics in one friendly script:\n\n```python\nname = input(\"What's your name? \")\nprint(f\"Hello, {name}! 👋\")\n\n# A loop with a condition\nfor number in range(1, 11):\n    if number % 2 == 0:\n        print(number, \"is even\")\n\n# A reusable function\ndef greet(person, times=1):\n    return (f\"Hi {person}! \" * times).strip()\n\nprint(greet(name, 3))\n```\n\nVariables store values, loops repeat, functions package reusable code. Want a small project idea to practise?",
+      followups:["Quiz me on coding","Help with coding","Help me learn"]};
+  }
+  if(/variable/.test(s)) return {text:"A **variable** is a named box that stores a value so your code can reuse and change it.\n\n```csharp\nint health = 100;      // create the box, put 100 in it\nhealth = health - 25;  // now it holds 75\n```\n\nThe type (`int`, `float`, `string`, `bool`) says what kind of value the box accepts. Good names make code readable: `playerHealth` beats `x`.",
+    followups:["Quiz me on coding","Explain loops simply","Give me Unity movement code in C#"]};
+  if(/loop/.test(s)) return {text:"A **loop** repeats code so you don't write it out many times.\n\n```python\nfor i in range(5):\n    print(\"Round\", i + 1)\n```\n\n- **For loop:** repeat a known number of times\n- **While loop:** repeat until a condition turns false\n\nWatch out for infinite loops — always make sure the condition can eventually stop.",
+    followups:["Quiz me on coding","Explain variables simply","Help with coding"]};
+  if(/function/.test(s)) return {text:"A **function** is a reusable block of code that does one job. You define it once, then call it whenever needed.\n\n```javascript\nfunction add(a, b) {\n  return a + b;\n}\nconsole.log(add(3, 4)); // 7\n```\n\nInputs are called **parameters**, the result is the **return value**. Small, single-job functions are easier to test and reuse.",
+    followups:["Quiz me on coding","Explain variables simply","Help with coding"]};
+  if(/bug|error|not working|debug|fix/.test(s)){
+    return {text:"Let's debug it like a pro 🔍\n\n1. **Read the error message** — it usually names the file and line\n2. **Check the usual suspects:** typos, missing brackets/semicolons, wrong variable names, null references\n3. **Isolate:** comment out half the code — does the error move?\n4. **Print values:** log variables right before the problem line\n5. **Change one thing at a time** and retest\n\nWant to paste your code and the exact error here so I can pinpoint the line?",
+      followups:["Give me Unity movement code in C#","Quiz me on coding","Help with coding"]};
+  }
+  if(/learn (to )?cod|start coding|beginner/.test(s)){
+    return {text:"A friendly path to learn coding 🚀\n\n1. **Pick one language** based on your goal: Python for general/AI and automation, JavaScript for web, Java or Kotlin for Android, C# for desktop and apps\n2. **Learn the core five:** variables, conditions, loops, functions, arrays/lists\n3. **Build tiny projects** — a calculator, a to-do list, a quiz app. Projects teach faster than tutorials alone\n4. **Code a little daily** — 30 focused minutes beats one monthly marathon\n5. **Read errors calmly** — they're instructions, not insults\n\nWant me to map your first two weeks of learning?",
+      followups:["Quiz me on coding","Give me Unity movement code in C#","Make a study plan for coding"]};
+  }
+  return {text:"Here's a friendly coding starter in Python — the easiest language to begin with 💻\n\n```python\nname = input(\"What's your name? \")\nprint(f\"Hello, {name}!\")\n\nfor number in range(1, 6):\n    print(number, \"squared is\", number * number)\n```\n\nThat covers input, output, a loop and maths in five lines. Tell me your goal — web, apps, data, automation, or a specific language like JavaScript, Java or C# — and I'll write the exact code for it.",
+    followups:["Quiz me on coding","Explain variables simply","Help me learn"]};
+}
+
+/* ---------- 3D art ---------- */
+function artReply(q){
+  var s = q.toLowerCase();
+  if(/retopolog/.test(s)) return {text:"### Retopology, the clean way\n\nRetopology rebuilds a high-poly sculpt into clean, animation-friendly topology.\n\n1. **Plan edge flow first** — loops around eyes, mouth, shoulders, elbows, knees\n2. Keep quads where the mesh bends; triangles are fine on flat, static areas\n3. Match density to detail: more loops where it deforms, fewer where it doesn't\n4. In Blender: shrinkwrap a low-poly cage onto the sculpt, or use RetopoFlow-style tools\n5. Check deformation early with a quick test rig before going further\n\nRule of thumb: if the edge flow follows the muscle flow, animation will look right.",
+    followups:["How do I UV unwrap a character?","3D art help","Quiz me on 3D art"]};
+  if(/uv|unwrap/.test(s)) return {text:"### UV unwrapping that textures well\n\n1. **Mark seams** where they'd hide: inner arms, back of legs, under the jaw, hairline\n2. Unwrap, then check with a checker texture — squares should be even, not stretched\n3. **Pack islands** to use the space: face and hands get more resolution than boots\n4. Keep texel density consistent across the character\n5. Straighten islands for hard-surface parts so stripes and decals sit cleanly\n\nFor games, one 2K–4K texture set per character is a solid target.",
+    followups:["Explain PBR texturing","3D art help","Quiz me on 3D art"]};
+  if(/rig|weight paint|skinning/.test(s)) return {text:"### Rigging & weight painting essentials\n\n1. **Joint placement first:** joints sit where the body actually bends — test with simple rotations\n2. Name everything clearly (L/R prefixes) before skinning; renaming later is pain\n3. Start with automatic weights, then paint corrections joint by joint\n4. **Bend tests:** elbows, knees, shoulders and spine at extreme poses reveal problems early\n5. Keep influences per vertex at 4 or fewer for game engines\n6. Add control shapes last, once deformation is proven\n\nA great rig disappears — the animator only thinks about the performance.",
+    followups:["How do I retopologise a character?","3D art help","Quiz me on 3D art"]};
+  if(/texture|pbr|material|normal map/.test(s)) return {text:"### PBR texturing in plain terms\n\nPBR (physically based rendering) describes surfaces the way light really behaves:\n\n- **Base colour / albedo:** the raw colour, no lighting baked in\n- **Roughness:** low = mirror-shiny, high = matte\n- **Metallic:** 1 for metals, 0 for everything else (mostly)\n- **Normal map:** fake fine bumps and detail with light\n- **AO:** soft shadowing in crevices for depth\n\nPaint in Substance Painter or Blender, export the set, and Unity/Unreal will light it consistently in any scene.",
+    followups:["How do I UV unwrap a character?","3D art help","Quiz me on 3D art"]};
+  if(/sculpt/.test(s)) return {text:"### Sculpting workflow\n\n1. **Block out** big shapes first — silhouette before detail, always\n2. Work low-to-high resolution; don't chase pores on a bad silhouette\n3. Use reference constantly, and flip/rotate the model to spot asymmetry\n4. Primary forms → secondary forms → surface detail, in that order\n5. Dyntopo/remesh as needed, then retopologise for the game version\n\nAnatomy knowledge is the real brush — study how muscles and fat actually sit.",
+    followups:["How do I retopologise a character?","3D art help","Brainstorm character ideas"]};
+  if(/character.*(workflow|pipeline|process|make|model)|model a character|make a character/.test(s))
+    return {text:"### Game character pipeline, start to finish\n\n1. **Concept & reference** — silhouette, proportions, style\n2. **Blockout** — simple shapes to lock the forms\n3. **Sculpt** — high-poly detail in Blender/ZBrush\n4. **Retopology** — clean, deformable low-poly mesh\n5. **UV unwrap** — even texel density, hidden seams\n6. **Bake** — normal/AO maps from high-poly to low-poly\n7. **Texture** — PBR maps in Substance Painter or Blender\n8. **Rig & skin** — joints, weights, bend tests\n9. **Engine test** — import to Unity/Unreal, check scale, materials, animation\n\nThat's exactly the pipeline Miimfos delivers for clients. Want a deep dive on any step?",
+      followups:["How do I retopologise a character?","How do I UV unwrap a character?","Quiz me on 3D art"]};
+  if(/unity vs unreal|unreal vs unity|which engine/.test(s))
+    return {text:"### Unity vs Unreal — honest comparison\n\n**Unity** 🟩\n- Lighter, faster to learn, huge asset store\n- C# scripting; brilliant for mobile and indie\n- Scales from 2D to full 3D\n\n**Unreal** 🟦\n- Stunning visuals out of the box (Lumen, Nanite)\n- Blueprints + C++; AAA-grade rendering\n- Heavier, steeper learning curve\n\n**Verdict:** small team/mobile/stylised → Unity. High-end visuals/PC-console → Unreal. Great artists ship in both.",
+      followups:["Give me Unity movement code in C#","3D art help","Ask anything"]};
+  if(/price|pricing|charge|commission|hire|order/.test(s))
+    return {text:"For commissions, pricing depends on complexity — a simple prop and a fully rigged hero character are very different jobs. The fair way to quote:\n\n1. **Scope:** model only, or model + texture + rig\n2. **Detail level:** stylised, realistic, or game-ready optimisation\n3. **Deadline:** rush work costs more\n4. **Revisions:** agree how many rounds are included\n\nMiimfos (the artist behind Miimchat) takes Unity & Unreal character, texture and rigging commissions — portfolio: [bit.ly/4lS1P2y](https://bit.ly/4lS1P2y) · email: victorymichael223@gmail.com · Discord: [discord.gg/8KKRTpSp](https://discord.gg/8KKRTpSp)",
+      followups:["3D art help","Write a caption for my new 3D character","Ask anything"]};
+  if(/portfolio|clients|get work|freelance/.test(s))
+    return {text:"### Getting 3D clients\n\n1. **Show finished, game-ready work** — turntables and in-engine shots beat grey sculpts\n2. **Pick a niche** (characters, rigging, props) so buyers know exactly why to hire you\n3. **Be findable:** X, Discord servers, ArtStation — post process, not just results\n4. **Reply fast and clearly**, with price, timeline and what's included\n5. **Deliver clean files** and ask for a testimonial every time\n\nConsistency compounds: one good post a week for six months changes everything.",
+      followups:["Brainstorm ideas for content","Write a bio for a 3D artist","3D art help"]};
+  var pipeline = artReply("make a character workflow");
+  pipeline.text = "Here's the full game-character pipeline to start with 🎨\n\n" + pipeline.text;
+  return pipeline;
+}
+
+/* ---------- learning tools ---------- */
+function studyPlanReply(q){
+  var topic = topicAfter(q, [/study plan for (.+)/i, /plan to learn (.+)/i, /learn (.+?) in/i, /learn (.+)/i]) || "your subject";
+  var daysMatch = q.match(/(\d+)\s*(day|week)/i);
+  var span = daysMatch ? daysMatch[1] + " " + daysMatch[2] + (parseInt(daysMatch[1],10) > 1 ? "s" : "") : "7 days";
+  return {text:"### Study plan: " + cap(topic) + " (" + span + ")\n\n1. **Day 1 — Map it:** skim the whole topic, list the key terms, note what you already know\n2. **Day 2 — Core ideas:** learn the 3–5 big concepts; explain each aloud in your own words\n3. **Day 3 — Examples:** work through real examples or problems, not just reading\n4. **Day 4 — Practise:** quiz yourself (I can quiz you!) and fix the gaps\n5. **Day 5 — Build something small** with what you've learned\n6. **Day 6 — Teach it:** write a short summary as if for a friend\n7. **Day 7 — Review & test:** flashcards + one final quiz, then plan the next level\n\nGolden rules: short daily sessions, active recall over re-reading, sleep between sessions. Want me to start Day 1 now?",
+    followups:["Explain " + topic + " simply","Quiz me on " + topic,"Make flashcards for " + topic]};
+}
+function flashcardsReply(q){
+  var topic = topicAfter(q, [/flashcards for (.+)/i, /flashcards on (.+)/i, /flashcards about (.+)/i]) || "general knowledge";
+  var entry = findKB(topic.toLowerCase());
+  var cards;
+  if(entry){
+    cards = [["What is " + entry.t.toLowerCase() + "?", entry.d.split(". ")[0] + "."]];
+    entry.p.forEach(function(p){
+      var clean = p.replace(/\*\*/g,"");
+      var colon = clean.indexOf(":");
+      if(colon > 0) cards.push([clean.slice(0, colon) + " — what does it mean?", clean.slice(colon+1).trim()]);
+      else cards.push(["True or false: " + clean, "True — " + clean]);
+    });
+    if(entry.a) cards.push(["What's a good analogy for " + entry.t.toLowerCase() + "?", entry.a]);
+  } else {
+    cards = [
+      ["Define " + topic + " in one sentence.", "Say it in your own words — if you can't, that's the first thing to learn."],
+      ["What are the 3 most important ideas in " + topic + "?", "List them from memory, then check against your notes."],
+      ["Give a real-life example of " + topic + ".", "Examples are where understanding becomes usable."],
+      ["What's a common mistake people make with " + topic + "?", "Knowing the traps is half of mastery."],
+      ["How would you teach " + topic + " to a 10-year-old?", "Simple words = deep understanding."]
+    ];
+  }
+  return {text:"### Flashcards: " + cap(topic) + " 🃏\n\n" + cards.map(function(c,i){
+      return "**Card " + (i+1) + "**\nQ: " + c[0] + "\nA: " + c[1];
+    }).join("\n\n") + "\n\nCover the answers, say yours aloud, then check. Want a quiz to test them?",
+    followups:["Quiz me on " + topic,"Make a study plan for " + topic,"Help me learn"]};
+}
+function summarizeReply(q){
+  var text = q.replace(/^.*?(summari[sz]e|summary of|tldr)[:\s]*/i, "").trim();
+  if(text.split(/\s+/).length < 40){
+    return {text:"Here's how I'll handle it 📝 I read the whole text, pull out the few sentences that carry the main ideas, and give them back as clean bullet points — like this:\n\n- The main claim, in one line\n- The strongest supporting point\n- The conclusion or next step\n\nWant to paste your text here so I can summarize it straight away?",
+      followups:["Help me learn","Ask anything","Explain photosynthesis simply"]};
+  }
+  var sentences = text.match(/[^.!?]+[.!?]+/g) || [text];
+  var freq = {};
+  text.toLowerCase().replace(/[^a-z\s]/g,"").split(/\s+/).forEach(function(w){
+    if(w.length > 3) freq[w] = (freq[w] || 0) + 1;
+  });
+  var scored = sentences.map(function(s, i){
+    var score = 0;
+    s.toLowerCase().replace(/[^a-z\s]/g,"").split(/\s+/).forEach(function(w){ score += freq[w] || 0; });
+    return {s:s.trim(), score:score / Math.max(1, s.split(/\s+/).length), i:i};
+  });
+  var top = scored.slice().sort(function(a,b){ return b.score - a.score; }).slice(0, Math.min(4, sentences.length))
+    .sort(function(a,b){ return a.i - b.i; });
+  return {text:"### Summary 📝\n\n" + top.map(function(x){ return "- " + x.s; }).join("\n") +
+    "\n\n(" + sentences.length + " sentences condensed to " + top.length + " key points.)",
+    followups:["Make flashcards for this topic","Help me learn","Ask anything"]};
+}
+
+/* ---------- generic explain / how-to ---------- */
+function explainReply(q, simple){
+  var topic = topicAfter(q, [/explain (.+?) simply/i, /explain (.+)/i, /what is (.+)/i, /what are (.+)/i,
+    /tell me about (.+)/i, /how does (.+?) work/i, /why is (.+)/i, /why do (.+)/i, /define (.+)/i]) || "";
+  var entry = findKB(q.toLowerCase()) || (topic ? findKB(topic.toLowerCase()) : null);
+  if(entry){ lastTopic = entry.t.toLowerCase(); return kbReply(entry, simple); }
+  if(!topic) topic = cleanTopic(q.replace(/^(explain|what is|tell me about)\s+/i,""));
+  lastTopic = topic;
+  var wiki = "https://en.wikipedia.org/w/index.php?search=" + encodeURIComponent(topic);
+  var web = "https://www.google.com/search?q=" + encodeURIComponent(topic + " explained");
+  if(simple){
+    return {text:"### " + cap(topic) + ", simply\n\nIn simple terms, **" + topic + "** is about how its main parts work together to produce a result you can observe. Start with the definition, then one clear example, and the rest of the topic becomes much easier to follow.\n\n- **What it is:** the core idea behind " + topic + ", stated in one sentence\n- **How it works:** the key steps or parts, in order\n- **Example:** one real case where you can see " + topic + " happening\n- **Why it matters:** where it shows up in exams, work or daily life\n\n**Go further:** [Wikipedia on " + topic + "](" + wiki + ") · [Web explanations](" + web + ")\n\nWant me to turn this into short exam-style notes?",
+      followups:["Make flashcards for " + topic,"Quiz me on " + topic,"Make a study plan for " + topic]};
+  }
+  return {text:"### " + cap(topic) + "\n\n**" + cap(topic) + "** is best understood in four parts: what it means, how it works, a concrete example, and why it matters.\n\n- **Meaning:** the precise definition of " + topic + " and the key terms inside it\n- **How it works:** the main components or steps, and how each one affects the next\n- **Example:** a real situation where " + topic + " can be observed and measured\n- **Common confusion:** judging " + topic + " by an extreme or unusual case instead of the typical one\n- **Why it matters:** its practical use in study, work and everyday decisions\n\n**Go further:** [Wikipedia on " + topic + "](" + wiki + ") · [Web explanations](" + web + ")\n\nWant short exam-style notes on " + topic + " next?",
+    followups:["Explain " + topic + " simply","Make flashcards for " + topic,"Make a study plan for " + topic]};
+}
+function howToReply(q){
+  var goal = topicAfter(q, [/how (?:do i|to|can i) (.+)/i]) || cleanTopic(q);
+  var s = q.toLowerCase();
+  if(/study|learn faster|focus|concentrate|productive|procrastinat/.test(s)){
+    return {text:"### Study smarter, not longer 📚\n\n1. **Active recall:** close the book and write what you remember — this beats re-reading by miles\n2. **Short sprints:** 25 minutes focused, 5 minutes break (Pomodoro)\n3. **Space it out:** revisit after 1 day, 3 days, a week — memory sticks\n4. **Teach it:** explain aloud like I'm five; gaps reveal themselves instantly\n5. **Sleep on it:** memory consolidates overnight\n6. **Phone in another room** during sprints — willpower is a bad strategy, distance is a good one\n\nWant a study plan for a specific subject?",
+      followups:["Make a study plan for maths","Quiz me on science","Help me learn"]};
+  }
+  if(/money|\bearn|income|\brich\b/.test(s)){
+    return {text:"### Making money, honestly 💰\n\nThere's no shortcut, but there is a reliable path:\n\n1. **Build a sellable skill** — design, coding, writing, video, tutoring, or a trade. Skills are the engine\n2. **Sell the skill** — freelance first; it's the fastest first income\n3. **Productise** — turn repeated work into assets, templates or courses that sell while you sleep\n4. **Save and invest the surplus** — even small amounts, consistently\n5. **Avoid** anything promising fast guaranteed returns — that's how money disappears\n\nWant me to map this onto a skill you already have?",
+      followups:["Brainstorm ideas for a business","Help me learn","Ask anything"]};
+  }
+  if(/sleep|tired|wake up/.test(s)){
+    return {text:"### Sleep better 😴\n\n- Same wake-up time every day — this anchors everything\n- Bright light soon after waking; dim lights an hour before bed\n- Screens down or night-mode on in the last hour\n- Cool, dark, quiet room\n- No caffeine after mid-afternoon; heavy meals late at night disturb sleep\n- If you can't sleep after ~20 minutes, get up, do something calm, return when sleepy\n\nConsistency for two weeks usually transforms energy more than any supplement.",
+      followups:["Ask anything","Help me learn","Tell me a joke"]};
+  }
+  return {text:"### How to " + goal + "\n\nAssuming you're starting from zero, here's the plan I'd follow:\n\n1. **Today (30 minutes):** find one good example of someone who has done this well and copy their structure, not their style\n2. **This week:** do the smallest real version end-to-end — finished and imperfect beats planned and perfect\n3. **Daily:** one focused session of 25–45 minutes on the next smallest step; momentum beats motivation\n4. **Weekly:** review what worked, cut what didn't, and raise the difficulty slightly\n5. **Avoid the trap:** buying tools and watching tutorials instead of doing the thing itself\n\n**Example first move:** spend today's session producing one small, showable result, then improve it tomorrow.\n\nWant me to turn this into a day-by-day plan?",
+    followups:["Brainstorm ideas","Make a study plan for " + goal,"Ask anything"]};
+}
+
+
+/* ---------- academic / project work (any department) ---------- */
+var lastProjectTopic = "";
+function projectTopic(q){
+  var m = q.match(/\btopic\s*(?:is|:)\s*(.+)$/i) ||
+          q.match(/\b(?:titled|title)\s*:?\s*["“]?(.+?)["”]?$/i) ||
+          q.match(/\b(?:final year project|project work|thesis|dissertation|research(?: project| paper)?|assignment|coursework|essay|report|proposal|literature review|methodology|chapter (?:one|two|three|four|five|\d)|project)\b[^.]*?\b(?:on|about|for)\s+(.+)$/i);
+  if(!m) return "";
+  var topic = cleanTopic(m[1].replace(/[?.!]+$/,"").trim());
+  topic = topic.replace(/\s+(please|for me|now)$/i,"").trim();
+  if(/^(my|a|an|the)?\s*(final year project|project|thesis|dissertation|assignment|essay|report)$/i.test(topic)) return "";
+  if(/^(me|my school|school|my department|my class)$/i.test(topic)) return "";
+  return topic;
+}
+function essayReply(q, topic){
+  var subject = topic || "the topic";
+  if(/climate/.test(subject.toLowerCase())){
+    return {text:[
+      "### Climate Change",
+      "",
+      "Climate change is the long-term warming of the Earth's climate, driven mainly by human activities that release greenhouse gases into the atmosphere. Burning fossil fuels such as coal, oil and gas for energy, transport and industry releases carbon dioxide, while deforestation removes the trees that would otherwise absorb it. These gases trap heat like a blanket around the planet, raising average temperatures and disturbing weather patterns across the world.",
+      "",
+      "The effects are already visible. Heatwaves are becoming hotter and more frequent, rainfall is heavier in some regions while droughts deepen in others, and sea levels are rising as ice sheets melt and ocean water expands. These changes threaten food production, water supplies, coastal communities and human health, and they fall hardest on poor communities that contributed least to the problem.",
+      "",
+      "However, climate change is not unstoppable. Switching to renewable energy such as solar and wind, improving energy efficiency, protecting forests, and changing how we travel and eat can cut emissions sharply. Governments, businesses and individuals each have a part to play, and the technologies needed already exist; what is required is the will to use them quickly and fairly.",
+      "",
+      "In conclusion, climate change is the defining environmental challenge of our time, but it is also a solvable one. By understanding its causes, facing its effects honestly, and acting together to reduce emissions, humanity can protect the planet for future generations.",
+      "",
+      "Tell me the level and length you need, and I will adjust this essay to match."
+    ].join("\n"), followups:["Explain climate change simply","Work on my final year project"]};
+  }
+  var entry = findKB(subject.toLowerCase());
+  if(entry){
+    return {text:[
+      "### " + cap(subject),
+      "",
+      entry.d,
+      "",
+      entry.p.map(function(x){ return x.replace(/\*\*/g,""); }).join(" "),
+      "",
+      (entry.a ? entry.a + " " : "") + "Taken together, these points show why " + subject + " deserves serious attention: it affects everyday life, it can be studied with clear evidence, and understanding it helps people make better decisions.",
+      "",
+      "In conclusion, " + subject + " is a topic where knowledge leads directly to action. By grasping its causes, its effects and the practical steps connected to it, we move from simply talking about " + subject + " to genuinely improving outcomes.",
+      "",
+      "Tell me the level and length you need, and I will adjust this essay to match."
+    ].join("\n"), followups:["Explain " + subject + " simply","Work on my final year project"]};
+  }
+  return {text:[
+    "### " + cap(subject),
+    "",
+    cap(subject) + " is a subject that deserves careful attention because it touches the lives of ordinary people in direct and measurable ways. Too often, discussion of " + subject + " is driven by opinion rather than evidence. This essay examines what " + subject + " involves, why it matters now, and what a sensible response looks like.",
+    "",
+    "First, the background must be understood. " + cap(subject) + " did not arise in isolation; it developed from a combination of social, economic and practical pressures. Recognising those roots explains both the strengths of the present situation and the weaknesses that continue to cause difficulty.",
+    "",
+    "Second, the evidence points in a clear direction. Where " + subject + " has been approached with clear goals, honest measurement and steady follow-through, results have improved. Where it has been rushed or treated as a slogan, the same avoidable problems have repeated. The lesson is that method matters as much as intention.",
+    "",
+    "Finally, the way forward is practical rather than mysterious. It requires clear priorities, adequate resources, and regular review so that mistakes are corrected early. Small, consistent steps, taken by the people most affected, achieve more than grand promises that are never implemented.",
+    "",
+    "In conclusion, " + subject + " should be taken seriously, studied honestly and acted upon steadily. Done in that spirit, it stops being an abstract topic and becomes a genuine opportunity for progress.",
+    "",
+    "Tell me the level and length you need, and I will adjust this essay to match."
+  ].join("\n"), followups:["Explain " + subject + " simply","Work on my final year project"]};
+}
+function chapterDraft(num, topic){
+  var subject = topic || "[your project topic]";
+  var S = cap(subject);
+  if(num === 2){
+    return {text:[
+      "### Chapter Two: Literature Review — " + S,
+      "",
+      "**2.1 Introduction**",
+      "This chapter reviews existing literature on " + subject + ". It examines the key concepts, theories and previous studies related to the topic, identifies areas of agreement and disagreement among scholars, and highlights the gap that the present study seeks to fill.",
+      "",
+      "**2.2 Conceptual Review**",
+      "The central concepts in this study are defined and discussed here. [Define each key term in your topic, citing a source for each definition, for example: Author, Year.]",
+      "",
+      "**2.3 Theoretical Review**",
+      "This study is anchored on [name the theory that best explains your topic]. The theory holds that [state its main claims], which is relevant to " + subject + " because [explain the connection].",
+      "",
+      "**2.4 Empirical Review**",
+      "Previous studies on " + subject + " have reported mixed findings. Some researchers found that [summarise one group of findings with citations], while others reported that [summarise the contrasting findings]. The differences may be explained by differences in location, method or sample.",
+      "",
+      "**2.5 Summary and Gap in Literature**",
+      "From the review, it is clear that much has been written on " + subject + ", but little attention has been paid to [state the specific gap your study fills]. The present study therefore seeks to fill that gap.",
+      "",
+      "Send me your topic and department, and I will write this chapter with real themes and structure for your field."
+    ].join("\n"), followups:["Write chapter three of my project","Work on my final year project"]};
+  }
+  if(num === 3){
+    return {text:[
+      "### Chapter Three: Research Methodology — " + S,
+      "",
+      "**3.1 Research Design**",
+      "This study adopts a [descriptive survey / experimental / case study] research design. This design is appropriate because it allows the researcher to [collect data from respondents / test the system / examine the phenomenon] in relation to " + subject + ".",
+      "",
+      "**3.2 Population of the Study**",
+      "The population of the study comprises [state who or what is being studied, and where]. The total population is [number].",
+      "",
+      "**3.3 Sample and Sampling Technique**",
+      "A sample of [number] was selected using [simple random / purposive / stratified] sampling technique, to ensure that the sample fairly represents the population.",
+      "",
+      "**3.4 Instrument for Data Collection**",
+      "Data were collected using [a structured questionnaire / interviews / observation / system testing]. The instrument was validated by [your supervisor / experts in the department], and its reliability was established through [a pilot test / Cronbach's alpha].",
+      "",
+      "**3.5 Method of Data Analysis**",
+      "Data collected were analysed using [frequencies, percentages and mean scores / statistical tests / performance metrics], and the results are presented in tables and charts in Chapter Four.",
+      "",
+      "**3.6 Ethical Considerations**",
+      "Participation was voluntary, respondents were assured of confidentiality, and the data collected were used strictly for academic purposes.",
+      "",
+      "Tell me your department and whether your project is survey-based, experimental or system-building, and I will rewrite this methodology to fit exactly."
+    ].join("\n"), followups:["Write chapter four of my project","Work on my final year project"]};
+  }
+  if(num === 4){
+    return {text:[
+      "### Chapter Four: Results / Implementation — " + S,
+      "",
+      "**4.1 Introduction**",
+      "This chapter presents the results obtained from the study on " + subject + ". The data are presented in tables and charts, analysed in line with the research questions, and discussed in relation to previous literature.",
+      "",
+      "**4.2 Presentation of Results**",
+      "[Insert Table 4.1 here: your first set of results.] The results show that [state the main finding in plain words, with the key figures].",
+      "",
+      "**4.3 Discussion of Findings**",
+      "The findings indicate that [interpret the results]. This agrees with [Author, Year], who found that [their finding], but differs from [Author, Year], possibly because of differences in [location / method / sample].",
+      "",
+      "**4.4 Summary of Findings**",
+      "- Finding one: [state it briefly]",
+      "- Finding two: [state it briefly]",
+      "- Finding three: [state it briefly]",
+      "",
+      "Paste your raw results or describe what your system does, and I will write the full analysis and discussion for you."
+    ].join("\n"), followups:["Write chapter five of my project","Work on my final year project"]};
+  }
+  if(num === 5){
+    return {text:[
+      "### Chapter Five: Summary, Conclusion and Recommendations — " + S,
+      "",
+      "**5.1 Summary**",
+      "This study examined " + subject + ". It set out to [restate your aim], using [your method], and found that [summarise the main findings in three or four sentences].",
+      "",
+      "**5.2 Conclusion**",
+      "Based on the findings, it is concluded that " + subject + " [state your overall conclusion clearly]. The study has shown that [the most important lesson from your work].",
+      "",
+      "**5.3 Recommendations**",
+      "1. [Recommendation for the main stakeholders]",
+      "2. [Recommendation for policy or practice]",
+      "3. [Recommendation for improvement or adoption]",
+      "",
+      "**5.4 Suggestions for Further Studies**",
+      "Future researchers may extend this work by [suggest a wider scope, a different location, or an improved method].",
+      "",
+      "Send me your findings from Chapter Four, and I will write a conclusion and recommendations that match them exactly."
+    ].join("\n"), followups:["Work on my final year project","Help me learn"]};
+  }
+  return null;
+}
+function academicReply(q){
+  var s = " " + q.toLowerCase() + " ";
+  var topic = projectTopic(q);
+  if(topic){ if(!/\bessay\b/.test(s)) lastProjectTopic = topic; }
+  else topic = lastProjectTopic;
+  var subject = topic || "[your project topic]";
+  var S = cap(subject);
+  lastTopic = topic || "final year project";
+
+  if(/\bessay\b/.test(s)) return essayReply(q, topic);
+
+  var chapterMatch = s.match(/chapter (one|two|three|four|five|\d)/);
+  if(chapterMatch){
+    var words = {one:1,two:2,three:3,four:4,five:5};
+    var num = words[chapterMatch[1]] || parseInt(chapterMatch[1],10);
+    if(num >= 2 && num <= 5) return chapterDraft(num, topic);
+    /* chapter one falls through to the full structure with Chapter One draft */
+  }
+  if(/literature review/.test(s)) return chapterDraft(2, topic);
+  if(/\bmethodology\b/.test(s)) return chapterDraft(3, topic);
+
+  if(/\bproposal\b/.test(s)){
+    return {text:[
+      "### Research Proposal: " + S,
+      "",
+      "**1. Background of the Study**",
+      S + " has become an important area of concern because of its direct effect on [the people, organisation or environment affected]. Despite growing attention, practical challenges remain, and these challenges form the basis of this proposal.",
+      "",
+      "**2. Statement of the Problem**",
+      "The problem this study addresses is that [state the specific problem clearly]. If left unresolved, this problem will continue to [state the consequence].",
+      "",
+      "**3. Aim and Objectives**",
+      "The aim of this study is to examine " + subject + ". The specific objectives are to:",
+      "1. Identify the current state of " + subject + " in the study area",
+      "2. Examine the factors affecting " + subject,
+      "3. Assess the effects of " + subject + " on [the affected group]",
+      "4. Recommend practical measures for improvement",
+      "",
+      "**4. Research Questions**",
+      "1. What is the current state of " + subject + " in the study area?",
+      "2. What factors affect " + subject + "?",
+      "3. What effects does " + subject + " have on [the affected group]?",
+      "",
+      "**5. Significance of the Study**",
+      "The findings will benefit [students, practitioners, policy makers and future researchers] by providing evidence that can guide decisions on " + subject + ".",
+      "",
+      "**6. Scope of the Study**",
+      "The study covers [location / population / system boundary] and focuses on [the specific aspects you will examine].",
+      "",
+      "**7. Proposed Methodology**",
+      "A [descriptive survey / experimental / case study] design will be adopted. Data will be collected using [questionnaire / interviews / system testing] and analysed using [your analysis method].",
+      "",
+      "**8. Work Plan**",
+      "- Weeks 1–2: literature review and instrument design",
+      "- Weeks 3–4: data collection / system development",
+      "- Weeks 5–6: analysis, writing and corrections",
+      "",
+      "Tell me your department and exact topic, and I will rewrite this proposal fully around them."
+    ].join("\n"), followups:["Work on my final year project","Write chapter one of my project"]};
+  }
+
+  if(/\b(assignment|coursework|report)\b/.test(s) && !/final year|thesis|dissertation/.test(s)){
+    return {text:[
+      "### " + S,
+      "",
+      "**Introduction**",
+      S + " is an important topic because it affects [the people or area concerned] in practical ways. This work examines " + subject + ", discusses the key issues involved, and draws conclusions based on the available evidence.",
+      "",
+      "**Main Discussion**",
+      "To begin with, " + subject + " should be understood in its proper context. [State the background: how it came about and why it matters.] The main points are as follows:",
+      "- **Point one:** [state the point, explain it, and support it with an example or citation]",
+      "- **Point two:** [state the point, explain it, and support it with an example or citation]",
+      "- **Point three:** [state the point, explain it, and support it with an example or citation]",
+      "",
+      "Taken together, these points show that " + subject + " is best approached with clear goals, reliable evidence and steady follow-through, rather than assumptions.",
+      "",
+      "**Conclusion**",
+      "In conclusion, " + subject + " deserves serious attention. With the right approach, the challenges involved can be reduced and the benefits fully realised.",
+      "",
+      "**References**",
+      "[List the books, journals and websites you cited, in your school's format.]",
+      "",
+      "Paste the exact assignment question and your department, and I will write the complete answer for you."
+    ].join("\n"), followups:["Work on my final year project","Help me learn"]};
+  }
+
+  /* full final year project / thesis / project work */
+  var titles = topic ? [
+    "1. **An Assessment of " + S + "**",
+    "2. **Design and Implementation of " + S + "** (use this if you are building a system or device)",
+    "3. **The Effect of " + S + " on [Your Study Area / Organisation]**"
+  ] : [
+    "1. **An Assessment of [Your Topic] in [Your Study Area]**",
+    "2. **Design and Implementation of [Your System or Device]** (use this if you are building something)",
+    "3. **The Effect of [Your Topic] on [the People or Organisation Affected]**"
+  ];
+  return {text:[
+    "Let's work on your final year project properly. Here is a complete, usable structure with a started Chapter One — just replace the bracketed parts with your details.",
+    "",
+    "### Suggested Titles",
+    titles.join("\n"),
+    "",
+    "### Abstract (draft)",
+    "This study examines " + subject + ". The study was carried out to [state your aim in one sentence]. A [descriptive survey / experimental / system design] approach was adopted, and data were collected from [your respondents / your tests] using [your instrument]. The findings revealed that [your main finding]. Based on the findings, it was recommended that [your main recommendation].",
+    "",
+    "**Keywords:** " + (topic ? topic + ", research, analysis, recommendation" : "[keyword 1], [keyword 2], [keyword 3]"),
+    "",
+    "### Chapter Outline",
+    "**Chapter One: Introduction** — background of the study, statement of the problem, aim and objectives, research questions, significance of the study, scope of the study, definition of terms.",
+    "**Chapter Two: Literature Review** — conceptual review, theoretical review, empirical review of previous studies, summary and gap in literature.",
+    "**Chapter Three: Research Methodology** — research design, population, sample and sampling technique, instrument for data collection, method of data analysis, ethical considerations.",
+    "**Chapter Four: Results / Implementation** — presentation of results, analysis, discussion of findings.",
+    "**Chapter Five: Summary, Conclusion and Recommendations** — summary of findings, conclusion, recommendations, suggestions for further studies.",
+    "",
+    "---",
+    "",
+    "### Chapter One: Introduction (started draft)",
+    "",
+    "**1.1 Background of the Study**",
+    S + " has attracted increasing attention in recent years because of its importance to [the people, organisation or sector affected]. In many places, [describe the current situation in two or three sentences]. Scholars and practitioners have noted that [state what is generally known about the topic], yet practical challenges continue to limit the benefits that should be obtained.",
+    "",
+    "Against this background, the present study focuses on " + subject + ", with particular attention to [your study area, population or system]. Understanding this topic properly is necessary before effective solutions can be proposed, and that is the gap this project seeks to address.",
+    "",
+    "**1.2 Statement of the Problem**",
+    "Despite the recognised importance of " + subject + ", several problems persist. [State the main problem clearly.] This has led to [state the consequence]. Previous efforts have not fully resolved the problem, largely because [state the reason]. It is against this background that this study seeks to examine " + subject + " and propose practical solutions.",
+    "",
+    "**1.3 Aim of the Study**",
+    "The aim of this study is to examine " + subject + " in [your study area].",
+    "",
+    "**1.4 Objectives of the Study**",
+    "The specific objectives of the study are to:",
+    "1. Identify the current state of " + subject + " in the study area",
+    "2. Examine the factors affecting " + subject,
+    "3. Assess the effects of " + subject + " on [the affected group]",
+    "4. Recommend practical measures for improving " + subject,
+    "",
+    "**1.5 Research Questions**",
+    "1. What is the current state of " + subject + " in the study area?",
+    "2. What factors affect " + subject + "?",
+    "3. What are the effects of " + subject + " on [the affected group]?",
+    "4. What measures can be adopted to improve " + subject + "?",
+    "",
+    "**1.6 Significance of the Study**",
+    "This study will be significant to [students and researchers], who will gain reference material on " + subject + "; to [practitioners and policy makers], who will obtain evidence for better decisions; and to [the affected community or organisation], which stands to benefit from the recommendations made.",
+    "",
+    "**1.7 Scope of the Study**",
+    "The study is limited to " + subject + " in [your location / organisation / system boundary]. It covers [the period, population or aspects included] and does not extend to [what is excluded].",
+    "",
+    "**1.8 Definition of Terms**",
+    "- **[Key term 1]:** [define it as used in this study]",
+    "- **[Key term 2]:** [define it as used in this study]",
+    "",
+    "Tell me your department and your exact project topic, and I will rewrite the title, abstract and Chapter One fully around them — then we continue with Chapter Two."
+  ].join("\n"), followups:["Write chapter two of my project","Write a proposal for my project","Help me learn"]};
+}
+
+function respondCore(raw){
+  var q = raw.trim();
+  var s = " " + q.toLowerCase() + " ";
+
+  /* active quiz */
+  if(quiz){
+    if(/stop|quit|exit|cancel/.test(s)){
+      var label = quiz.label; quiz = null;
+      return {text:"Quiz stopped — no problem! You can restart anytime. 👍",
+        followups:["Quiz me on " + label,"Help me learn","Ask anything"]};
+    }
+    return quizStep(q);
+  }
+
+  /* exact chip intents */
+  if(q === "Ask anything") return {text:"Here's a good one to start with 👂 **Black holes:** when a massive star collapses, gravity becomes so extreme that nothing — not even light — can escape past its edge, the event horizon. Time itself slows down near one, and there's a supermassive black hole at the centre of our own galaxy.\n\nThat's the level I'll answer at: direct answer first, explanation and examples after. What's on your mind?",
+    followups:["Explain black holes simply","What is the capital of Nigeria?","Tell me a joke"]};
+  if(q === "Help me learn") return {text:"Let's start learning right away 📚 **Photosynthesis** is how green plants turn sunlight, water and carbon dioxide into food (glucose) and oxygen, inside leaf cells using the green pigment chlorophyll.\n\n- **Inputs:** sunlight + water + carbon dioxide\n- **Outputs:** glucose + the oxygen we breathe\n- **Picture it:** a leaf is a tiny solar-powered kitchen\n\nI teach first, then test you when you're ready. Want a quick quiz on this?",
+    followups:["Quiz me on science","Explain photosynthesis simply","Make a study plan for Blender","Make flashcards for coding"]};
+  if(q === "Write for me") return writeReply("write");
+  if(q === "Brainstorm ideas") return brainstormReply("brainstorm ideas for my next project");
+  if(q === "Explain simply") return explainReply("explain gravity simply", true);
+  if(q === "Help with coding") return codingReply("coding help");
+  if(q === "3D art help") return artReply("3d art help");
+
+  /* safety-sensitive */
+  if(/kill myself|suicid|self.?harm|end my life/.test(s)){
+    return {text:"I'm really glad you told me, and I'm sorry you're carrying this. 💙 Please reach out right now to someone you trust — a friend, family member, teacher or faith leader — and tell them honestly how you feel. If you might act on these thoughts, please contact your local emergency number or go to the nearest hospital.\n\nYou matter, and this moment is not the whole story. I'm here to talk for as long as you need.",
+      followups:["Ask anything","Tell me something hopeful"]};
+  }
+  if(/hopeful|cheer me up|sad|depressed|anxious|stressed/.test(s)){
+    return {text:"Hey — rough days are real, and you're allowed to feel them. 🌤️ A few small things that genuinely help:\n\n- Step outside for daylight and a short walk\n- Drink water, eat something proper\n- Message one person you trust, even just \"hey\"\n- Do one tiny task you've been avoiding — momentum lifts mood\n\nWant to talk about what's weighing on you, or would a distraction help more?",
+      followups:["Tell me a joke","Brainstorm ideas","Ask anything"]};
+  }
+  if(/\b(diagnose|symptom|medicine|dosage|pregnant|disease)\b/.test(s) && /\b(i|my|me)\b/.test(s)){
+    return {text:"I can share general health information, but I can't diagnose you — only a medical professional who examines you can do that safely. If symptoms are worrying or getting worse, please see a doctor or clinic promptly.\n\nWant me to explain the general topic in plain language?",
+      followups:["Explain the immune system simply","Ask anything","Help me learn"]};
+  }
+
+  /* identity / creator */
+  if(/who (are you|made you|created you|built you)|your name|what are you/.test(s)){
+    return {text:"I'm **Miimchat** ✨ — a friendly AI assistant created by **Miimfos**.\n\nI can answer questions on any subject, teach and explain topics step by step, work on school and final year projects, essays and assignments, write and edit, brainstorm, and help with coding and everyday problems. What shall we do first?",
+      followups:["Ask anything","Help me learn","Work on my final year project"]};
+  }
+  if(/miimfos|michael victor|hire|portfolio/.test(s) && !/caption|bio/.test(s)){
+    return artReply("hire portfolio pricing");
+  }
+  if(/what can you do|your (features|abilities)|help me$|^\s*help\s*$/.test(s)){
+    return {text:"Here's what I can do for you 🌟\n\n- **Answer questions** on any subject, directly and clearly\n- **School & projects** — final year projects, theses, assignments, essays, reports, proposals, literature reviews and methodology for any department\n- **Teach** — explanations, quizzes, flashcards, study plans\n- **Write & edit** — essays, emails, letters, stories, poems and applications\n- **Brainstorm** — project topics, content, business and study ideas\n- **Code** — Python, JavaScript, web, and other languages\n- **Maths & conversions** — just type the problem\n\nJust type naturally, like you would to ChatGPT.",
+      followups:["Help me learn","Work on my final year project"]};
+  }
+
+  /* greetings & small talk */
+  if(/^\s*(hi|hello|hey|yo|good (morning|afternoon|evening)|sup|hola)\b/.test(s) && q.length < 40){
+    return {text:pick([
+      "Hello! 👋 Great to see you. What are we doing today — learning, writing, coding, or creating?",
+      "Hey there! ✨ Miimchat at your service. Ask me anything.",
+      "Hi! 😊 Ready when you are — a question, an idea, a problem to solve?"]),
+      followups:["Ask anything","Help me learn","Brainstorm ideas"]};
+  }
+  if(/how are you/.test(s)){
+    return {text:"Running at full glow, thanks for asking ✨ How are you doing today?",
+      followups:["Ask anything","Tell me a joke","Brainstorm ideas"]};
+  }
+  if(/thank/.test(s)){
+    return {text:pick(["Anytime! 😊 That's what I'm here for.","You're very welcome ✨ Anything else?","Glad it helped! 🙌"]),
+      followups:["Ask anything","Help me learn","Brainstorm ideas"]};
+  }
+  if(/^\s*(bye|goodbye|see you|good night)\b/.test(s)){
+    return {text:"Goodbye for now 👋 Come back anytime — I'll be right here. Take care!",
+      followups:["Ask anything"]};
+  }
+  if(/joke|make me laugh/.test(s)){
+    return {text:pick([
+      "Why did the student eat his homework? Because the teacher said it was a piece of cake 😄",
+      "Why don't scientists trust atoms? Because they make up everything ⚛️😄",
+      "I told my computer I needed a break. Now it won't stop sending me KitKat ads 😄",
+      "Why did the programmer quit his job? He didn't get arrays 😄",
+      "What does a cloud wear under its raincoat? Thunderwear ⛈️😄"]),
+      followups:["Tell me another joke","Ask anything","Brainstorm ideas"]};
+  }
+  if(/another joke/.test(s)) return respond("tell me a joke");
+
+  /* date / time */
+  if(/what (time|day|date)|today'?s date|current time/.test(s)){
+    var now = new Date();
+    return {text:"Right now it's **" + now.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) + "** on **" +
+      now.toLocaleDateString([], {weekday:"long", day:"numeric", month:"long", year:"numeric"}) + "** (your device's time). 🕐",
+      followups:["Ask anything","Help me learn"]};
+  }
+
+  /* live-data honesty */
+  if(/news|weather|stock price|bitcoin price|score|who won|latest|today'?s (match|game)/.test(s)){
+    return {text:"I don't have live browsing, so I can't read today's news, weather, prices or scores directly — and I won't guess at them.\n\nWhat I can do is explain the background properly, work through the concepts, and help you judge what you find. What part would you like to understand?",
+      followups:["Help me learn","Ask anything"]};
+  }
+
+  /* capitals */
+  var capMatch = s.match(/capital of ([a-z ]+?)[?.!\s]*$/);
+  if(capMatch){
+    var country = capMatch[1].trim();
+    if(CAPITALS[country]) return {text:"The capital of **" + cap(country) + "** is **" + CAPITALS[country] + "**. 🏛️",
+      followups:["What is the capital of Ghana?","Quiz me on science","Ask anything"]};
+  }
+
+  /* maths & conversions */
+  var math = mathReply(q); if(math) return math;
+  var conv = convertReply(q); if(conv) return conv;
+
+  /* quiz start */
+  if(/quiz me|test me|quiz on/.test(s)){
+    var qTopic = topicAfter(q, [/quiz me on (.+)/i, /quiz on (.+)/i, /test me on (.+)/i]) || "general knowledge";
+    var made = makeQuiz(qTopic);
+    quiz = {label:made.label, questions:made.questions, index:0, score:0};
+    return {text:"Let's go! 🎯 Quiz on **" + made.label + "** — " + made.questions.length + " questions. Type your answer each time.\n\n**Question 1 of " + made.questions.length + ":** " + made.questions[0].q,
+      followups:["Stop the quiz"]};
+  }
+
+  /* learning tools */
+  if(/flashcard/.test(s)) return flashcardsReply(q);
+  if(/study plan|plan to learn|learn .+ in \d+/.test(s)) return studyPlanReply(q);
+  if(/summari[sz]e|tldr/.test(s)) return summarizeReply(q);
+
+  /* user shares an opinion — respond with a take, then invite theirs */
+  if(/^\s*(i think|in my opinion|i believe|i feel like|my opinion is|i disagree|i agree)\b/.test(s)){
+    var view = q.replace(/^(i think|in my opinion|i believe|i feel like|my opinion is|i disagree|i agree)[,\s]*/i,"").replace(/[.]+$/,"");
+    return {text:"That's a fair take — and here's where I land on it 🤔\n\n**Your view:** " + view + ".\n\n**My take:** there's real strength in that, especially if it matches your own experience. The part I'd push on is the trade-off — every strong position has a cost on the other side, and the honest test is which cost you'd rather live with. Judged that way, your view holds up better than most alternatives, as long as it stays open to new evidence.\n\nWhat made you land on that view?",
+      followups:["Ask anything","Brainstorm ideas","Help me learn"]};
+  }
+  if(/what do you think|your opinion|your take/.test(s)){
+    var subject2 = cleanTopic(q.replace(/what do you think (about|of)?/i,"").replace(/your (opinion|take) (on|about)?/i,"").replace(/\?/g,"")) || lastTopic || "that";
+    lastTopic = subject2;
+    return {text:"My honest take on **" + subject2 + "**: it's worthwhile when it solves a real problem for real people, and overrated when it's just chasing hype. The evidence I'd weigh most is results you can point to — time saved, quality gained, people actually helped — not how loudly it's talked about.\n\n**Bottom line:** I'd back " + subject2 + " with clear eyes: use what works, ignore the noise, and judge it by outcomes.\n\nWhat's your take on it?",
+      followups:["Explain " + subject2 + " simply","Brainstorm ideas for " + subject2,"Ask anything"]};
+  }
+
+  /* opinions / recommendations — verdict first */
+  if(/should i|which is better|recommend/.test(s)){
+    var subject = cleanTopic(q.replace(/should i/i,"").replace(/\?/g,""));
+    return {text:"My recommendation: **choose the option that is cheaper to try and easier to reverse** 🤔 For **" + subject + "**, that rule wins most of the time, because a reversible choice you can test this week teaches you more than a perfect choice you agonise over for a month.\n\nScore each option quickly:\n\n1. **Goal:** does it get you the outcome that matters most?\n2. **Cost:** money, time and energy, honestly counted\n3. **Risk:** the worst realistic case, and whether you can handle it\n4. **Reversibility:** reversible means try fast and learn; irreversible means slow down and gather evidence\n\n**Example:** if one path costs little and can be undone in a day, start there today and let real results decide.\n\nWant to tell me the two options so I can score them with you?",
+      followups:["Brainstorm ideas","Ask anything","Help me learn"]};
+  }
+
+  /* academic & project work — any department, before writing/coding/3D */
+  if(/final year project|project work|\bthesis\b|dissertation|literature review|research proposal|project proposal|project topics?|\bassignment\b|coursework|chapter (one|two|three|four|five|\d)\b|\bmethodology\b|\bessay\b|write (my|a|an|the) (report|proposal)|report (on|about)|help me with my project|work (on )?(my|a|the) (final year )?project|do my project|my project\b/.test(s)){
+    return academicReply(q);
+  }
+
+  /* writing */
+  if(/^\s*(write|draft|compose|create) /.test(s) || /caption|poem|story about|birthday message|apology/.test(s) ||
+     /make it (shorter|funnier)/.test(s) || /continue the story/.test(s)){
+    var wTopic = topicAfter(q, [/caption for (.+)/i, /story about (.+)/i, /poem about (.+)/i]);
+    if(wTopic) lastTopic = wTopic.replace(/^(my|a|an|the)\s+/i,"");
+    return writeReply(q);
+  }
+
+  /* brainstorm */
+  if(/brainstorm|ideas for|give me ideas/.test(s)) return brainstormReply(q);
+
+  /* coding */
+  if(/code|coding|script|unity|unreal|roblox|luau|javascript|python|html|css|variable|loop|function|bug|error|program/.test(s) &&
+     !/explain (ai|gravity|inflation)/.test(s)){
+    return codingReply(q);
+  }
+
+  /* 3D art */
+  if(/3d|blender|retopolog|uv unwrap|rigging|\brig\b|weight paint|texture|pbr|sculpt|character model|game character|normal map/.test(s)){
+    return artReply(q);
+  }
+
+  /* explain / knowledge */
+  var entry = findKB(s);
+  if(/explain|what is|what are|tell me about|how does|why|define|meaning of/.test(s)){
+    return explainReply(q, /simply|simple|like i'?m five|eli5|easy/.test(s));
+  }
+  if(entry){ lastTopic = entry.t.toLowerCase(); return kbReply(entry, false); }
+
+  /* how to */
+  if(/how (do i|to|can i)/.test(s)) return howToReply(q);
+
+  /* translation (small phrasebook) */
+  if(/translate|how do you say/.test(s)){
+    return {text:"I know a starter phrasebook 🌍\n\n- **Hello:** Hola (Spanish) · Bonjour (French) · Bawo ni (Yoruba) · Sannu (Hausa) · Ndewo (Igbo)\n- **Thank you:** Gracias · Merci · E se · Na gode · Daalu\n- **How are you?:** ¿Cómo estás? · Comment ça va? · Bawo ni o se wa?\n- **Goodbye:** Adiós · Au revoir · O dabọ\n\nWant me to translate a phrase for you?",
+      followups:["Ask anything","Help me learn"]};
+  }
+
+  /* graceful fallback — direct take first, then invite their view */
+  var words = q.replace(/[?.!]/g,"").split(/\s+/).filter(function(w){ return w.length > 3; });
+  var focus = words.slice(0, 4).join(" ") || q;
+  lastTopic = focus;
+  if(/^\s*(who|when|where|which|how many|how much)\b/.test(s)){
+    return {text:"Here's my best direct route to that answer 🔍 I don't have a built-in entry that covers **" + focus + "** reliably, so rather than guess, use the strongest public sources: [Wikipedia results](https://en.wikipedia.org/w/index.php?search=" + encodeURIComponent(q) + ") for background, then [web search](https://www.google.com/search?q=" + encodeURIComponent(q) + ") for the specific fact — and trust it once two independent sources agree.",
+      followups:["Explain " + focus + " simply","Ask anything"]};
+  }
+  var subject = cleanTopic(q.replace(/^(please\s+)?(help me with|help with|i need help with|i want|i need|can you help me with)\s+/i,"").replace(/[?.!]+$/,"")) || focus;
+  lastTopic = subject;
+  return {text:"Here's a clear breakdown of **" + subject + "** 🔍\n\n**The core idea:** " + cap(subject) + " comes down to understanding what it is, how it works, and what result it produces. Once those three are clear, the details stop feeling random and start fitting together.\n\n- **What it involves:** the main parts, terms and steps connected to " + subject + "\n- **How to approach it:** start with the smallest real example, work through it carefully, then build up to the full picture\n- **What good looks like:** a clear goal, evidence or worked examples, and a result you can check\n- **Common pitfall:** rushing to the end before the basics are solid — most mistakes in " + subject + " start there\n\n**Example first step:** take one concrete case of " + subject + " today, write down what happens at each stage, and compare it with the theory. That single exercise usually makes the whole topic click.\n\nTell me a bit more about your exact situation with " + subject + " and I'll tailor the next step to you.",
+    followups:["Explain " + subject + " simply","Brainstorm ideas for " + subject]};
+}
+
+
+
+function clearNotes(announce){
+  notesText = ""; notesName = "";
+  document.getElementById("notesBar").hidden = true;
+  if(announce) toast("Notes cleared");
+}
+function loadNotes(text, name){
+  var clean = (text || "").trim();
+  if(clean.split(/\s+/).length < 15){
+    toast("Those notes are too short — add a bit more text");
+    return;
+  }
+  notesText = clean.slice(0, 120000);
+  notesName = name || "Pasted notes";
+  var words = notesText.split(/\s+/).length;
+  document.getElementById("notesName").textContent = "📎 " + notesName + " · " + words + " words";
+  document.getElementById("notesBar").hidden = false;
+  var t = Date.now();
+  var summaryText = words >= 40 ? summarizeReply("summarize: " + notesText).text : notesText;
+  ensureConversation(notesName);
+  var msg = "Notes loaded: **" + notesName + "** (" + words + " words). Here's the summary:\n\n" + summaryText + "\n\nWant a quiz from these notes next?";
+  messages.push({role:"bot", text:msg, time:t, followups:["Summarize my notes","Quiz me from my notes","Make flashcards from my notes"]});
+  addMessage("bot", msg, t, messages[messages.length-1].followups, true, messages.length - 1);
+  save();
+}
+function noteSentences(){
+  return (notesText.match(/[^.!?\n]+[.!?]+/g) || [])
+    .map(function(x){ return x.trim(); })
+    .filter(function(x){ return x.length >= 35 && x.length <= 240; });
+}
+var STOP = {the:1,and:1,that:1,this:1,with:1,from:1,have:1,were:1,will:1,what:1,when:1,where:1,which:1,there:1,their:1,about:1,would:1,could:1,should:1,these:1,those:1,into:1,than:1,then:1,them:1,they:1,been:1,also:1,more:1,most:1,some:1,such:1,only:1,over:1,under:1,between:1,because:1,through:1};
+function keyWord(sentence){
+  var words = sentence.replace(/[^A-Za-z\s-]/g,"").split(/\s+/)
+    .filter(function(w){ return w.length >= 6 && !STOP[w.toLowerCase()]; });
+  if(!words.length) return "";
+  words.sort(function(a,b){ return b.length - a.length; });
+  return words[0];
+}
+function notesQuiz(){
+  var pool = noteSentences().map(function(sent){
+    var kw = keyWord(sent);
+    return kw ? {sent:sent, kw:kw} : null;
+  }).filter(Boolean);
+  if(pool.length < 2) return null;
+  pool.sort(function(){ return Math.random() - 0.5; });
+  var picked = pool.slice(0, Math.min(5, pool.length));
+  var made = {label:"your notes", questions:picked.map(function(item){
+    var blanked = item.sent.replace(new RegExp(item.kw.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), "i"), "_____");
+    return {q:"Fill in the blank from your notes: “" + blanked + "”",
+      accept:[item.kw.toLowerCase()], why:"The missing word is **" + item.kw + "**. Full line: " + item.sent};
+  })};
+  quiz = {label:made.label, questions:made.questions, index:0, score:0};
+  return {text:"Quiz from your notes 🎯 " + made.questions.length + " questions — type the missing word each time.\n\n**Question 1 of " + made.questions.length + ":** " + made.questions[0].q,
+    followups:["Stop the quiz"]};
+}
+function notesFlashcards(){
+  var pool = noteSentences().slice(0, 12);
+  var cards = [];
+  pool.forEach(function(sent){
+    if(cards.length >= 5) return;
+    var kw = keyWord(sent);
+    if(!kw) return;
+    cards.push([sent.replace(new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), "i"), "_____"), kw + " — " + sent]);
+  });
+  if(!cards.length) return null;
+  return {text:"### Flashcards from your notes 🃏\n\n" + cards.map(function(c,i){
+      return "**Card " + (i+1) + "**\nQ: Fill in the blank — " + c[0] + "\nA: " + c[1];
+    }).join("\n\n") + "\n\nCover the answers, say yours aloud, then check.",
+    followups:["Quiz me from my notes","Summarize my notes","Help me learn"]};
+}
+function notesAnswer(q){
+  var keys = q.toLowerCase().replace(/[^a-z\s]/g,"").split(/\s+/)
+    .filter(function(w){ return w.length > 3 && !STOP[w]; });
+  if(keys.length < 2) return null;
+  var scored = noteSentences().map(function(sent){
+    var low = sent.toLowerCase(), score = 0;
+    keys.forEach(function(k){ if(low.indexOf(k) !== -1) score++; });
+    return {sent:sent, score:score};
+  }).filter(function(x){ return x.score >= 2; })
+    .sort(function(a,b){ return b.score - a.score; }).slice(0, 3);
+  if(!scored.length) return null;
+  return {text:"From your notes 📎\n\n" + scored.map(function(x){ return "- " + x.sent; }).join("\n") +
+    "\n\nWant me to quiz you on this, or explain it more simply?",
+    followups:["Quiz me from my notes","Make flashcards from my notes","Summarize my notes"]};
+}
+function notesCommand(kind){
+  if(!notesText){
+    return {text:"No notes loaded yet 📎 Tap the **+** button to attach a .txt or .md file, or paste long notes straight into the message box. The moment they land, I'll summarize them first, then offer a quiz and flashcards.\n\nWant to paste your notes here?",
+      followups:["Help me learn","Ask anything"]};
+  }
+  if(kind === "summarize"){
+    if(notesText.split(/\s+/).length < 40){
+      return {text:"### Summary of your notes 📝\n\n" + notesText, followups:["Quiz me from my notes","Make flashcards from my notes"]};
+    }
+    var r = summarizeReply("summarize: " + notesText);
+    r.followups = ["Quiz me from my notes","Make flashcards from my notes","Help me learn"];
+    return r;
+  }
+  if(kind === "quiz"){
+    return notesQuiz() || {text:"Your notes are a bit short for a quiz — add a few more sentences and try again.", followups:["Summarize my notes"]};
+  }
+  return notesFlashcards() || {text:"I could not build flashcards from those notes yet — try adding more complete sentences.", followups:["Summarize my notes"]};
+}
+document.getElementById("attachBtn").addEventListener("click", function(){
+  document.getElementById("fileInput").click();
+});
+document.getElementById("fileInput").addEventListener("change", function(e){
+  var file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if(!file) return;
+  if(file.size > 2000000){ toast("That file is too large — keep it under 2 MB"); return; }
+  var reader = new FileReader();
+  reader.onload = function(){
+    loadNotes(String(reader.result || ""), file.name);
+  };
+  reader.onerror = function(){ toast("Could not read that file"); };
+  reader.readAsText(file);
+});
+document.getElementById("notesBar").addEventListener("click", function(e){
+  var kind = e.target.getAttribute && e.target.getAttribute("data-notes");
+  if(!kind) return;
+  if(kind === "clear"){ clearNotes(true); return; }
+  send(kind === "summarize" ? "Summarize my notes" : kind === "quiz" ? "Quiz me from my notes" : "Make flashcards from my notes");
+});
+inputEl.addEventListener("paste", function(e){
+  var text = e.clipboardData && e.clipboardData.getData("text");
+  if(text && text.trim().split(/\s+/).length >= 60){
+    e.preventDefault();
+    loadNotes(text, "Pasted notes");
+    toast("Long paste loaded as notes");
+  }
+});
+
+
+var LANG_GREETINGS = {
+  es:{hello:"¡Hola! 👋 Soy Miimchat. Puedo enseñarte cualquier tema, escribir, programar y ayudarte con arte 3D. ¿Qué quieres hacer hoy?",
+      thanks:"¡De nada! 😊 ¿Algo más?"},
+  fr:{hello:"Bonjour ! 👋 Je suis Miimchat. Je peux t'apprendre n'importe quel sujet, écrire, coder et t'aider avec tes projets. On commence par quoi ?",
+      thanks:"Avec plaisir ! 😊 Autre chose ?"},
+  yo:{hello:"Bawo ni! 👋 Emi ni Miimchat. Mo le ko e ni eyikeyi koko, ko iwe, se coding, ati ran e lowo pelu ise ile-iwe re. Kini o fe se loni?",
+      thanks:"Ko tope! 😊 Se ohun miiran wa?"},
+  ha:{hello:"Sannu! 👋 Ni ne Miimchat. Zan iya koya maka kowane darasi, rubutu, coding, da taimako a ayyukan makaranta. Me kake so mu yi yau?",
+      thanks:"Ba komai! 😊 Akwai wani abu kuma?"},
+  ig:{hello:"Ndewo! 👋 Abu m Miimchat. M nwere ike kuziri gi ihe obula, ide ihe, coding, na inyere gi aka na oru ulo akwukwo gi. Gini ka ichoro ime taa?",
+      thanks:"Daalu nke ukwuu! 😊 Onwere ihe ozo?"},
+  pidgin:{hello:"How far! 👋 Na Miimchat be this. I fit teach you any subject, write for you, help with coding and school projects. Wetin we go do today?",
+      thanks:"No wahala at all! 😊 Anything else?"}
+};
+function detectLang(s){
+  if(/\b(hola|gracias|buenos dias|buenas tardes|como estas)\b/.test(s)) return "es";
+  if(/\b(bonjour|merci|comment ca va|bonne journee)\b/.test(s)) return "fr";
+  if(/\b(bawo ni|e se|e ku|kaabo)\b/.test(s)) return "yo";
+  if(/\b(sannu|na gode|ina kwana|barka)\b/.test(s)) return "ha";
+  if(/\b(ndewo|daalu|kedu|nno)\b/.test(s)) return "ig";
+  if(/\b(how far|wetin|abeg|no wahala|na wa)\b/.test(s)) return "pidgin";
+  return "";
+}
+
+/* ---------- business coach ---------- */
+function businessReply(q){
+  var s = q.toLowerCase();
+  var who = "";
+  if(/price|pricing|charge|rate|quote/.test(s)){
+    return {text:"### Pricing with confidence" + who + " 💰\n\n1. **Price the outcome, not the hours** — a finished, quality result is worth more than the time it took\n2. **Three tiers work well:** basic (core service), standard (core + extras), premium (everything + revisions and priority delivery)\n3. **Take a deposit** (30–50%) before starting; final files after final payment\n4. **Rush fee:** +25–50% for tight deadlines — say it upfront, calmly\n5. **Raise prices** after every few happy clients; busy and cheap is a trap\n\nWant me to set the three tiers for what you sell?",
+      followups:["How do I get clients for my 3D work?","Write an email to a client","Brainstorm ideas for a business"]};
+  }
+  if(/client|customer|get work|find work|hire me/.test(s)){
+    return {text:"### Getting clients, step by step 🎯\n\n1. **One clear offer:** who you help + what they get (e.g. “fast, reliable tutoring for secondary school students”)\n2. **Proof in public:** post results, before/afters and process clips where buyers already hang out\n3. **Warm outreach:** 10 thoughtful messages a day to studios and devs beats 100 copy-paste blasts\n4. **Make saying yes easy:** price range, timeline and portfolio link in your bio and first reply\n5. **Deliver clean, ask for a testimonial,** then ask who else they know\n\nWant me to draft your outreach message?",
+      followups:["Write an email to a client","Make a plan to grow my audience","Ask anything"]};
+  }
+  if(/grow|audience|followers|social|content|instagram|tiktok|youtube/.test(s)){
+    return {text:"### Growing an audience that buys 📈\n\n- **Hook in 2 seconds:** show the finished result first, then the process\n- **Post on a rhythm you can keep** — 3 strong posts a week beats a burst then silence\n- **One niche, many angles:** tutorials, mistakes, before/afters, client stories\n- **Reply to every comment** early on; conversation is reach\n- **End with one call to action:** follow, DM, or check the portfolio — never all three\n- **Study your best post monthly** and make more like it\n\nConsistency for 90 days changes everything. Want a 2-week content plan?",
+      followups:["Brainstorm ideas for content","How do I get clients?","Ask anything"]};
+  }
+  if(/plan|strategy|start|launch/.test(s)){
+    return {text:"### Your next-30-days plan 🗓️\n\n**Week 1 — Offer:** define one service, one audience, three price tiers\n**Week 2 — Proof:** polish portfolio pieces and post process content daily\n**Week 3 — Outreach:** 10 warm messages a day; follow up once, politely\n**Week 4 — Close & learn:** deliver fast, collect testimonials, raise prices slightly\n\nDaily non-negotiables: 1 post, 10 outreaches, 1 hour improving the craft. Want me to tailor week 1 to your skill?",
+      followups:["How do I price my work?","Brainstorm ideas for a business","Ask anything"]};
+  }
+  var clients = businessReply("how do i get clients");
+  clients.text = "Here's the highest-value starting point for most freelancers 💼\n\n" + clients.text;
+  return clients;
+}
+
+/* ---------- answer-first guard ----------
+   Every reply leads with the answer. Outside quizzes, flashcards and code,
+   at most one question may remain — the short follow-up at the end. */
+function answerFirst(reply){
+  if(!reply || !reply.text || quiz) return reply;
+  if(/Quiz|Flashcards|Question \d+ of/.test(reply.text)) return reply;
+  var parts = reply.text.split(/(```[\s\S]*?```)/g);
+  var total = 0;
+  parts.forEach(function(part, i){
+    if(i % 2 === 0) total += (part.match(/\?/g) || []).length;
+  });
+  if(total <= 1) return reply;
+  var seen = 0;
+  parts = parts.map(function(part, i){
+    if(i % 2 === 1) return part;
+    return part.replace(/[^.!?\n]*\?/g, function(m){
+      seen++;
+      return seen === total ? m : "";
+    });
+  });
+  reply.text = parts.join("")
+    .replace(/^\s*(?:\d+[.)]|[-•])\s*\*\*\s*$/gm, "")
+    .replace(/^###\s*$/gm, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^\s+|\s+$/g, "");
+  return reply;
+}
+
+
+function expandLastTopic(){
+  var topic = lastTopic || "that";
+  var entry = findKB(topic.toLowerCase());
+  if(entry){
+    return {text:"### Going deeper: " + entry.t + "\n\n" + entry.d + "\n\n" +
+      entry.p.map(function(x){ return "- " + x; }).join("\n") +
+      (entry.a ? "\n\n💡 " + entry.a : "") +
+      "\n\n**Try this:** explain it back in one sentence — that is where it locks in. Want a quick quiz on it?",
+      followups:["Quiz me on " + entry.t.toLowerCase(),"Make flashcards for " + entry.t.toLowerCase(),"Explain " + entry.t.toLowerCase() + " simply"]};
+  }
+  var interest = "";
+  return {text:"### More on " + cap(topic) + "\n\nGoing one level deeper: " + topic + " works as a chain — an input triggers a process, the process produces an output, and that output becomes someone else's input. Most real-world behaviour of " + topic + " is just that chain repeating with small variations.\n\n1. **The mechanism:** trace one full pass through the chain, slowly\n2. **An example:** a concrete case makes the chain visible\n3. **The edge cases:** the simple version breaks at extremes — that's where experts earn their keep\n4. **Practice:** run one small case yourself today and compare it with the theory" + interest + "\n\nWant a quiz on this to lock it in?",
+    followups:["Explain " + topic + " simply","Quiz me on " + topic,"Brainstorm ideas for " + topic]};
+}
+
+
+/* ---------- main responder: answer first, like a chat assistant ---------- */
+function respond(raw){
+  var q = raw.trim();
+  var s = " " + q.toLowerCase() + " ";
+
+  if(/summari[sz]e my notes/.test(s)) return answerFirst(notesCommand("summarize"));
+  if(/quiz me from my notes|quiz from my notes/.test(s)) return notesCommand("quiz");
+  if(/flashcards from my notes/.test(s)) return answerFirst(notesCommand("flashcards"));
+
+  if(!quiz && q.length < 60){
+    var lang = detectLang(s);
+    if(lang && LANG_GREETINGS[lang]){
+      var kind = /gracias|merci|e se|na gode|daalu|thank/.test(s) ? "thanks" : "hello";
+      return {text:LANG_GREETINGS[lang][kind], followups:[]};
+    }
+  }
+
+  if(!quiz && /^\s*(more|continue|go deeper|tell me more|and then|why|example|give me an example|expand)[?.!]*\s*$/i.test(q) && lastTopic){
+    return answerFirst(expandLastTopic());
+  }
+  if(!quiz && /make it shorter|summarize that|shorter version/.test(s) && lastBotText().length > 320){
+    var short = summarizeReply("summarize: " + lastBotText().replace(/[#*_`]/g,""));
+    if(short && /Summary/.test(short.text)) return answerFirst(short);
+  }
+
+  if(!quiz && notesText && /\?|what|how|why|when|where|which|explain|tell me/.test(s)){
+    var fromNotes = notesAnswer(q);
+    if(fromNotes) return answerFirst(fromNotes);
+  }
+
+  var reply = null;
+  if(!quiz && /get clients|price my|pricing|grow my audience|business coach|start a business/.test(s) &&
+     !/3d|character|rig/.test(s)){
+    reply = businessReply(q);
+  }
+  if(!reply) reply = respondCore(q);
+
+  if(regenSeed > 0 && reply.text.length > 80 && reply.text.indexOf("```") === -1 && !quiz){
+    var openers = ["Here's another take: ", "Fresh angle: ", "Let me reframe that: "];
+    if(!/^#/.test(reply.text)) reply.text = openers[regenSeed % openers.length] + reply.text.charAt(0).toLowerCase() + reply.text.slice(1);
+  }
+  return answerFirst(reply);
+}
+</script>
+</body>
+</html>
