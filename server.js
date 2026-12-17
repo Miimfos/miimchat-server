@@ -31,12 +31,12 @@ Match the user's language. Use clear formatting with headings, bullets and code 
 
 async function callAI(messages) {
   if (GEMINI_API_KEY) {
-    const model = AI_MODEL || "gemini-2.0-flash";
+    const model = AI_MODEL || "gemini-3.8-flash";
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM }] },
           contents: messages.map((m) => ({
