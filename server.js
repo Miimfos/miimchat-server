@@ -111,7 +111,7 @@ app.post("/api/chat", async (req, res) => {
   try {
     const messages = (req.body?.messages || []).slice(-20);
     if (!messages.length) return res.status(400).json({ error: "No messages provided." });
-    const lastText = messages[messages.length - 1]?.content || "";
+    const lastText = (messages[messages.length - 1]?.content || "").split("\nCapability:")[0].split("\nInstruction:")[0];
     if (/\b(generate|create|draw|make|design)\b[^.]*\b(image|picture|logo|artwork|illustration|photo)\b/i.test(lastText) || /generate a similar image/i.test(lastText)) {
       return res.json({ reply: "Image generation is turned off for now. I can still view and describe images, videos, and files you send, and I can write a detailed prompt for the image you want." });
     }
