@@ -2800,8 +2800,8 @@ function respond(raw){
   var overlay = document.getElementById("authOverlay");
   var mode = "login";
   var msg = document.getElementById("authMsg");
-  function show(){ overlay.hidden = false; }
-  function hide(){ overlay.hidden = true; }
+  function show(){ overlay.hidden=false; overlay.style.display="flex"; }
+  function hide(){ overlay.hidden=true; overlay.style.display="none"; }
   sb.auth.getSession().then(function(r){
     if (!r.data.session && !sessionStorage.getItem("miimchatGuest")) show();
   });
