@@ -229,8 +229,67 @@
   .notes-bar button:hover{background:var(--menu-hover); color:var(--text)}
   .composer{
     display:flex; align-items:flex-end; gap:4px; background:var(--composer); border-radius:28px;
-    padding:8px; box-shadow:var(--composer-shadow);
+    padding:8px; box-shadow:var(--composer-shadow); position:relative;
   }
+  /* attachment menu: gallery / camera / files, anchored above the composer */
+  #attachMenu{
+    position:absolute; left:0; bottom:calc(100% + 10px); z-index:55;
+    width:min(320px, calc(100vw - 24px));
+    background:var(--menu); border:1px solid var(--line); border-radius:18px; padding:6px;
+    box-shadow:0 16px 48px var(--shadow);
+    animation:attach-in .16s ease;
+  }
+  #attachMenu[hidden]{display:none}
+  @keyframes attach-in{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+  @media (prefers-reduced-motion:reduce){#attachMenu{animation:none}}
+  .attach-row{
+    display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+    padding:10px 12px; border-radius:12px; min-height:56px; color:var(--text);
+  }
+  .attach-row:hover, .attach-row:focus-visible{background:var(--menu-hover)}
+  .attach-ic{
+    width:40px; height:40px; flex:0 0 auto; border-radius:50%; background:var(--step);
+    display:grid; place-items:center; color:var(--text);
+  }
+  .attach-row b{display:block; font-size:15px; font-weight:500; line-height:1.3}
+  .attach-row span.attach-sub{display:block; font-size:13px; color:var(--muted); line-height:1.35; margin-top:1px}
+  #attachBtn{transition:transform .16s ease, background .15s}
+  #attachBtn[aria-expanded="true"]{background:var(--menu-hover); transform:rotate(45deg)}
+  @media (prefers-reduced-motion:reduce){#attachBtn{transition:none}}
+  /* pending attachment preview above the composer */
+  .attach-preview{
+    display:flex; align-items:center; gap:12px; margin-bottom:8px;
+    background:var(--composer); border:1px solid var(--line); border-radius:16px; padding:8px 8px 8px 10px;
+  }
+  .attach-preview[hidden]{display:none}
+  .attach-preview img{
+    width:52px; height:52px; flex:0 0 auto; border-radius:10px; object-fit:cover; display:block;
+    background:var(--step);
+  }
+  .attach-preview .attach-ic{width:44px; height:44px; border-radius:10px}
+  .attach-meta{flex:1; min-width:0}
+  .attach-meta b{
+    display:block; font-size:14px; font-weight:500; color:var(--text);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .attach-meta span{display:block; font-size:12.5px; color:var(--muted); margin-top:1px}
+  .attach-remove{
+    width:36px; height:36px; flex:0 0 auto; border-radius:50%; display:grid; place-items:center; color:var(--muted);
+  }
+  .attach-remove:hover{background:var(--menu-hover); color:var(--text)}
+  /* attachment inside a sent user message */
+  .user-stack{display:flex; flex-direction:column; align-items:flex-end; gap:6px; max-width:70%; min-width:0}
+  .user-stack .user-bubble{max-width:100%}
+  .user-image{
+    display:block; width:auto; max-width:min(300px, 100%); max-height:340px;
+    border-radius:18px; object-fit:cover; background:var(--step);
+  }
+  .user-file{
+    display:flex; align-items:center; gap:10px; background:var(--user-bubble);
+    border-radius:16px; padding:10px 14px; font-size:14px; max-width:100%;
+  }
+  .user-file span{overflow-wrap:anywhere}
+  .user-file svg{flex:0 0 auto; color:var(--muted)}
   .composer:focus-within{box-shadow:var(--composer-shadow), var(--composer-ring)}
   .tool-btn{
     width:38px; height:38px; flex:0 0 auto; border-radius:50%; display:grid; place-items:center; color:var(--text);
@@ -332,6 +391,8 @@
     .column{padding:0 16px}
     .composer-zone{padding:0 12px}
     .user-bubble{max-width:82%}
+    .user-stack{max-width:82%}
+    .user-stack .user-bubble{max-width:100%}
     #hero{padding-top:17vh}
     #hero h1{font-size:27px}
     .chat-del{opacity:.65}
@@ -426,11 +487,40 @@
         <button type="button" data-notes="flashcards">Flashcards</button>
         <button type="button" data-notes="clear">Clear</button>
       </div>
+      <div class="attach-preview" id="attachPreview" hidden>
+        <img id="attachThumb" alt="Attached image preview" hidden>
+        <span class="attach-ic" id="attachFileIcon" aria-hidden="true" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>
+        </span>
+        <div class="attach-meta">
+          <b id="attachName">Attachment</b>
+          <span id="attachMeta">Ready to send</span>
+        </div>
+        <button class="attach-remove" id="attachRemove" type="button" aria-label="Remove attachment" title="Remove attachment">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
       <form class="composer" id="composer">
-        <button class="tool-btn" id="attachBtn" type="button" aria-label="Attach notes" title="Attach notes (.txt or .md), or paste long notes into the box">
+        <button class="tool-btn" id="attachBtn" type="button" aria-label="Add a photo or file" aria-haspopup="menu" aria-expanded="false" title="Add a photo or file">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-        <input type="file" id="fileInput" accept=".txt,.md,.text,text/plain,text/markdown" hidden>
+        <div id="attachMenu" role="menu" aria-label="Add a photo or file" hidden>
+          <button class="attach-row" type="button" role="menuitem" id="attachGallery">
+            <span class="attach-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 3 3 3.5-3.5L21 18"/></svg></span>
+            <span><b>Upload from gallery</b><span class="attach-sub">Photos and screenshots</span></span>
+          </button>
+          <button class="attach-row" type="button" role="menuitem" id="attachCamera">
+            <span class="attach-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="14" r="3.5"/></svg></span>
+            <span><b>Take photo</b><span class="attach-sub">Use your camera</span></span>
+          </button>
+          <button class="attach-row" type="button" role="menuitem" id="attachFiles">
+            <span class="attach-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span>
+            <span><b>Upload from files</b><span class="attach-sub">Documents, PDFs and text files</span></span>
+          </button>
+        </div>
+        <input type="file" id="galleryInput" accept="image/*" hidden>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+        <input type="file" id="fileInput" accept=".txt,.md,.text,.pdf,.doc,.docx,.csv,.json,.rtf,text/plain,text/markdown,text/csv,application/json,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf" hidden>
         <textarea id="input" rows="1" placeholder="Ask anything" aria-label="Ask anything" autocomplete="off"></textarea>
         <button class="tool-btn" id="micBtn" type="button" aria-label="Voice input" title="Speak instead of typing">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
@@ -483,6 +573,7 @@ var lastTopic = "";
 var editingIndex = null;
 var notesText = "";
 var notesName = "";
+var pendingAttachment = null; /* {kind:"image"|"file", name, dataUrl?, size?} waiting in the composer */
 var regenSeed = 0;
 var searchQuery = "";
 
@@ -504,7 +595,26 @@ var ICONS = {
 
 /* ---------- storage: conversations on this device ---------- */
 function persist(){
-  try{ localStorage.setItem(CHATS_KEY, JSON.stringify(conversations.slice(0, 60))); }catch(e){}
+  try{
+    localStorage.setItem(CHATS_KEY, JSON.stringify(conversations.slice(0, 60)));
+  }catch(e){
+    /* Attached images can fill device storage — keep the chats and drop
+       the image data rather than losing the whole history. */
+    try{
+      var stripped = conversations.slice(0, 60).map(function(c){
+        var copy = {};
+        for(var k in c) copy[k] = c[k];
+        copy.messages = (c.messages || []).map(function(m){
+          if(!m || !m.image) return m;
+          var mc = {};
+          for(var mk in m) if(mk !== "image") mc[mk] = m[mk];
+          return mc;
+        });
+        return copy;
+      });
+      localStorage.setItem(CHATS_KEY, JSON.stringify(stripped));
+    }catch(e2){}
+  }
 }
 function loadConversations(){
   try{
@@ -528,7 +638,10 @@ function loadConversations(){
 function titleFrom(msgs){
   for(var i=0;i<msgs.length;i++){
     if(msgs[i].role === "user"){
-      var t = msgs[i].text.replace(/\s+/g," ").trim();
+      var t = String(msgs[i].text || "").replace(/\s+/g," ").trim();
+      if(!t && msgs[i].imageName) t = "Image: " + msgs[i].imageName;
+      else if(!t && msgs[i].fileName) t = "File: " + msgs[i].fileName;
+      else if(!t) t = "New chat";
       return t.length > 42 ? t.slice(0,42) + "…" : t;
     }
   }
@@ -607,7 +720,7 @@ function closeMobileSidebar(){ document.body.classList.remove("sidebar-open"); }
 function newChat(){
   if(busy) return;
   activeId = null; messages = []; quiz = null; lastTopic = ""; lastProjectTopic = ""; editingIndex = null; regenSeed = 0;
-  clearNotes(false);
+  clearNotes(false); clearAttachment(); closeAttachMenu();
   renderAll(); renderSidebar(); closeMobileSidebar();
   inputEl.focus();
 }
@@ -618,7 +731,7 @@ function openChat(id){
   if(!conv) return;
   activeId = id; messages = conv.messages.slice();
   quiz = null; lastProjectTopic = ""; editingIndex = null; regenSeed = 0;
-  clearNotes(false);
+  clearNotes(false); clearAttachment(); closeAttachMenu();
   renderAll(); renderSidebar(); closeMobileSidebar();
 }
 function deleteChat(id){
@@ -725,22 +838,47 @@ function copyText(text, btn){
 function updateEmpty(){
   document.body.classList.toggle("empty", messages.length === 0);
 }
-function addMessage(role, text, time, followups, animate, idx){
+function addMessage(role, text, time, followups, animate, idx, attachment){
   updateEmpty();
   var wrap = document.createElement("div");
   wrap.className = "msg " + role;
   if(role === "user"){
+    var att = attachment || null;
     var editBtn = document.createElement("button");
     editBtn.type = "button"; editBtn.className = "icon-btn edit-btn"; editBtn.innerHTML = ICONS.edit;
     editBtn.setAttribute("aria-label", "Edit message");
     editBtn.addEventListener("click", function(){
       editingIndex = (typeof idx === "number") ? idx : null;
-      inputEl.value = text; autoGrow(); updateSend(); inputEl.focus();
+      inputEl.value = text || "";
+      if(att && att.image) setPendingAttachment({kind:"image", name:att.imageName || "Image", dataUrl:att.image});
+      else if(att && att.fileName) setPendingAttachment({kind:"file", name:att.fileName});
+      autoGrow(); updateSend(); inputEl.focus();
       toast("Editing — press send to resend");
     });
-    var bubble = document.createElement("div");
-    bubble.className = "user-bubble"; bubble.textContent = text;
-    wrap.appendChild(editBtn); wrap.appendChild(bubble);
+    var stack = document.createElement("div");
+    stack.className = "user-stack";
+    if(att && att.image){
+      var img = document.createElement("img");
+      img.className = "user-image";
+      img.src = att.image;
+      img.alt = att.imageName ? "Attached image: " + att.imageName : "Attached image";
+      img.addEventListener("load", scrollBottom);
+      stack.appendChild(img);
+    } else if(att && att.fileName){
+      var fileChip = document.createElement("div");
+      fileChip.className = "user-file";
+      fileChip.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>';
+      var fileLabel = document.createElement("span");
+      fileLabel.textContent = att.fileName;
+      fileChip.appendChild(fileLabel);
+      stack.appendChild(fileChip);
+    }
+    if(text){
+      var bubble = document.createElement("div");
+      bubble.className = "user-bubble"; bubble.textContent = text;
+      stack.appendChild(bubble);
+    }
+    wrap.appendChild(editBtn); wrap.appendChild(stack);
     msgsEl.appendChild(wrap);
     scrollBottom();
     return wrap;
@@ -819,7 +957,7 @@ function hideTyping(){
 function renderAll(){
   msgsEl.innerHTML = "";
   messages.forEach(function(m, idx){
-    addMessage(m.role, m.text, m.time, null, false, idx);
+    addMessage(m.role, m.text, m.time, null, false, idx, m);
   });
   updateEmpty();
   scrollBottom();
@@ -844,11 +982,18 @@ function isCompletionInstruction(text){
    asked while notes are attached. The payload carries the conversation
    history, the attached notes as source material, and a direct instruction
    to answer completely without clarifying questions. */
+function currentAttachmentMessage(){
+  var last = messages[messages.length - 1];
+  return (last && last.role === "user" && (last.image || last.fileName)) ? last : null;
+}
 function backendPayload(currentText){
   var history = messages.slice(-20).map(function(m){
+    var content = String(m.prompt || m.text || "");
+    if(m.role === "user" && m.imageName) content += "\n[Attached image: " + m.imageName + "]";
+    if(m.role === "user" && m.fileName) content += "\n[Attached file: " + m.fileName + "]";
     return {
       role: m.role === "bot" ? "assistant" : "user",
-      content: String(m.text || "").slice(0, 6000)
+      content: content.slice(0, 6000)
     };
   }).filter(function(m){ return m.content.trim().length > 0; });
   if(!history.length || history[history.length - 1].role !== "user"){
@@ -873,6 +1018,15 @@ function backendPayload(currentText){
     extra.push("Attached notes (" + notesName + ") — use these as source material for my request:\n---\n" +
       notesText.slice(0, 40000) + "\n---");
   }
+  var attached = currentAttachmentMessage();
+  if(attached && attached.image){
+    extra.push("I attached an image (" + (attached.imageName || "image") + ") with this message; " +
+      "its data is included with this request. If you can view it, answer about what is actually in the image. " +
+      "If you cannot view image data, say so honestly in one short sentence and ask me to describe the part I need help with — do not guess what the image shows.");
+  } else if(attached && attached.fileName){
+    extra.push("I attached a file (" + attached.fileName + ") with this message, but its contents are not included in this request. " +
+      "Do not pretend you read it: say honestly that you cannot open that file type here yet, and ask me to paste the relevant text or attach it as a .txt or .md file instead.");
+  }
   var last = history[history.length - 1];
   last.content = String(last.content).slice(0, 6000) + "\n\n[" + extra.join("\n\n") + "]";
   return history;
@@ -881,10 +1035,19 @@ function fetchBackendReply(currentText){
   if(typeof fetch !== "function") return Promise.reject(new Error("no fetch"));
   var controller = (typeof AbortController === "function") ? new AbortController() : null;
   var timer = controller ? setTimeout(function(){ controller.abort(); }, BACKEND_TIMEOUT_MS) : null;
+  /* The message history keeps its usual text shape; a just-attached image
+     rides along as its own field so a backend that can view images gets
+     it, and one that cannot simply ignores it. */
+  var attached = currentAttachmentMessage();
+  var payload = {messages: backendPayload(currentText)};
+  if(attached && attached.image){
+    payload.image = attached.image;
+    payload.imageName = attached.imageName || "image";
+  }
   var options = {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({messages: backendPayload(currentText)})
+    body: JSON.stringify(payload)
   };
   if(controller) options.signal = controller.signal;
   return fetch(BACKEND_URL, options).then(function(res){
@@ -932,6 +1095,13 @@ function requestReply(text){
   return attempt().catch(function(){
     return new Promise(function(resolve){ setTimeout(resolve, 3000); }).then(attempt);
   }).catch(function(){
+    var attached = currentAttachmentMessage();
+    if(attached && attached.image){
+      return {text:"Your image is attached above, but I could not reach my AI server just now, so I cannot look at it yet. Send your message again in a moment and I will examine the image properly.", fromBackend:false};
+    }
+    if(attached && attached.fileName){
+      return {text:"Your file (" + attached.fileName + ") is attached above, but I could not reach my AI server just now — and I cannot open that file type here yet. Paste the relevant text, or attach it as a .txt or .md file, and I will work on it straight away.", fromBackend:false};
+    }
     return {text: respond(text).text, fromBackend: false};
   });
 }
@@ -952,9 +1122,9 @@ function finishReply(result, startedAt, refocus){
   if(elapsed < minWait) setTimeout(show, minWait - elapsed);
   else show();
 }
-function send(text){
+function send(text, attachment){
   var clean = (text || "").trim();
-  if(!clean || busy) return;
+  if((!clean && !attachment) || busy) return;
   if(editingIndex !== null){
     messages = messages.slice(0, editingIndex);
     editingIndex = null;
@@ -964,13 +1134,23 @@ function send(text){
   busy = true;
   updateSend();
   var now = Date.now();
-  messages.push({role:"user", text:clean, time:now});
+  var prompt = clean || (attachment && attachment.kind === "image"
+    ? "What is in this image? Describe it and help me with it."
+    : "Please help me with this attached file.");
+  var msg = {role:"user", text:clean, prompt:prompt, time:now};
+  if(attachment && attachment.kind === "image"){
+    msg.image = attachment.dataUrl;
+    msg.imageName = attachment.name || "Image";
+  } else if(attachment && attachment.kind === "file"){
+    msg.fileName = attachment.name || "File";
+  }
+  messages.push(msg);
   updateEmpty();
-  addMessage("user", clean, now, null, false, messages.length - 1);
+  addMessage("user", clean, now, null, false, messages.length - 1, msg);
   save();
   showTyping();
   var startedAt = Date.now();
-  requestReply(clean).then(function(result){
+  requestReply(prompt).then(function(result){
     finishReply(result, startedAt, true);
   });
 }
@@ -978,7 +1158,7 @@ function regenerateReply(idx){
   if(busy) return;
   if(idx !== messages.length - 1 || !messages.length || messages[messages.length - 1].role !== "bot") return;
   var lastUser = "";
-  for(var i = messages.length - 2; i >= 0; i--) if(messages[i].role === "user"){ lastUser = messages[i].text; break; }
+  for(var i = messages.length - 2; i >= 0; i--) if(messages[i].role === "user"){ lastUser = messages[i].prompt || messages[i].text || ""; break; }
   if(!lastUser) return;
   regenSeed++;
   messages.pop();
@@ -991,7 +1171,7 @@ function regenerateReply(idx){
   });
 }
 function updateSend(){
-  sendBtn.disabled = busy || !inputEl.value.trim();
+  sendBtn.disabled = busy || (!inputEl.value.trim() && !pendingAttachment);
 }
 function autoGrow(){
   inputEl.style.height = "auto";
@@ -1074,9 +1254,14 @@ applyTheme(document.documentElement.getAttribute("data-theme") === "light" ? "li
 /* ---------- chrome wiring ---------- */
 document.getElementById("composer").addEventListener("submit", function(e){
   e.preventDefault();
+  if(busy) return;
   var v = inputEl.value;
+  if(!v.trim() && !pendingAttachment) return;
+  var attachment = pendingAttachment;
   inputEl.value = ""; autoGrow();
-  send(v);
+  clearAttachment();
+  closeAttachMenu();
+  send(v, attachment);
 });
 inputEl.addEventListener("input", function(){ autoGrow(); updateSend(); });
 inputEl.addEventListener("keydown", function(e){
@@ -1114,6 +1299,7 @@ var modelBtn = document.getElementById("modelBtn");
 var modelMenu = document.getElementById("modelMenu");
 modelBtn.addEventListener("click", function(e){
   e.stopPropagation();
+  closeAttachMenu();
   var open = modelMenu.hidden;
   modelMenu.hidden = !open;
   modelBtn.setAttribute("aria-expanded", open ? "true" : "false");
@@ -1131,12 +1317,14 @@ document.getElementById("menuModel").addEventListener("click", function(){
 document.getElementById("menuClear").addEventListener("click", function(){
   modelMenu.hidden = true;
   conversations = []; activeId = null; messages = []; quiz = null;
+  clearAttachment(); closeAttachMenu();
   persist(); renderAll(); renderSidebar();
   toast("All chats cleared");
 });
 document.addEventListener("keydown", function(e){
   if(e.key === "Escape"){
     modelMenu.hidden = true;
+    closeAttachMenu();
     closeMobileSidebar();
   }
 });
@@ -2504,7 +2692,7 @@ function notesAnswer(q){
 }
 function notesCommand(kind){
   if(!notesText){
-    return {text:"No notes loaded yet 📎 Tap the **+** button to attach a .txt or .md file, or paste long notes straight into the message box. The moment they land, I'll summarize them first, then offer a quiz and flashcards.\n\nWant to paste your notes here?",
+    return {text:"No notes loaded yet 📎 Tap the **+** button, choose **Upload from files**, and attach a .txt or .md file — or paste long notes straight into the message box. The moment they land, I'll summarize them first, then offer a quiz and flashcards.\n\nWant to paste your notes here?",
       followups:["Help me learn","Ask anything"]};
   }
   if(kind === "summarize"){
@@ -2520,21 +2708,165 @@ function notesCommand(kind){
   }
   return notesFlashcards() || {text:"I could not build flashcards from those notes yet — try adding more complete sentences.", followups:["Summarize my notes"]};
 }
-document.getElementById("attachBtn").addEventListener("click", function(){
-  document.getElementById("fileInput").click();
+/* ---------- attachments: gallery / camera / files ----------
+   The + button opens a menu first, so the user chooses where the
+   attachment comes from instead of being dropped straight into Files:
+   - Upload from gallery: image picker, no capture attribute
+   - Take photo: image picker with capture="environment" (rear camera)
+   - Upload from files: documents, PDFs and text files
+   Images preview in the composer and send with the message; text files
+   keep the existing notes flow. */
+var attachBtn = document.getElementById("attachBtn");
+var attachMenu = document.getElementById("attachMenu");
+function closeAttachMenu(){
+  if(!attachMenu || attachMenu.hidden) return;
+  attachMenu.hidden = true;
+  attachBtn.setAttribute("aria-expanded", "false");
+}
+function openAttachMenu(){
+  attachMenu.hidden = false;
+  attachBtn.setAttribute("aria-expanded", "true");
+}
+attachBtn.addEventListener("click", function(e){
+  e.stopPropagation();
+  modelMenu.hidden = true;
+  modelBtn.setAttribute("aria-expanded", "false");
+  if(attachMenu.hidden) openAttachMenu(); else closeAttachMenu();
 });
-document.getElementById("fileInput").addEventListener("change", function(e){
-  var file = e.target.files && e.target.files[0];
-  e.target.value = "";
+document.addEventListener("click", function(e){
+  if(!attachMenu.hidden && !attachMenu.contains(e.target) && e.target !== attachBtn && !attachBtn.contains(e.target)){
+    closeAttachMenu();
+  }
+});
+function pickFrom(inputId){
+  closeAttachMenu();
+  document.getElementById(inputId).click();
+}
+document.getElementById("attachGallery").addEventListener("click", function(){ pickFrom("galleryInput"); });
+document.getElementById("attachCamera").addEventListener("click", function(){ pickFrom("cameraInput"); });
+document.getElementById("attachFiles").addEventListener("click", function(){ pickFrom("fileInput"); });
+
+function formatBytes(n){
+  if(!n && n !== 0) return "";
+  if(n < 1024) return n + " B";
+  if(n < 1024 * 1024) return Math.round(n / 1024) + " KB";
+  return (Math.round(n / 1024 / 102.4) / 10) + " MB";
+}
+function setPendingAttachment(attachment){
+  pendingAttachment = attachment;
+  var preview = document.getElementById("attachPreview");
+  var thumb = document.getElementById("attachThumb");
+  var fileIcon = document.getElementById("attachFileIcon");
+  if(!attachment){
+    preview.hidden = true;
+    thumb.hidden = true;
+    thumb.removeAttribute("src");
+    fileIcon.hidden = true;
+    inputEl.placeholder = "Ask anything";
+    updateSend();
+    return;
+  }
+  document.getElementById("attachName").textContent = attachment.name || "Attachment";
+  var meta = attachment.kind === "image" ? "Image · ready to send" : "File · ready to send";
+  if(attachment.size) meta += " · " + formatBytes(attachment.size);
+  document.getElementById("attachMeta").textContent = meta;
+  if(attachment.kind === "image" && attachment.dataUrl){
+    thumb.src = attachment.dataUrl;
+    thumb.alt = "Attached image preview: " + (attachment.name || "image");
+    thumb.hidden = false;
+    fileIcon.hidden = true;
+    inputEl.placeholder = "Ask about this image";
+  } else {
+    thumb.hidden = true;
+    thumb.removeAttribute("src");
+    fileIcon.hidden = false;
+    inputEl.placeholder = "Ask about this file";
+  }
+  preview.hidden = false;
+  updateSend();
+}
+function clearAttachment(){ setPendingAttachment(null); }
+document.getElementById("attachRemove").addEventListener("click", function(){
+  clearAttachment();
+  inputEl.focus();
+});
+
+/* Downscale large photos before preview/send so the message stays fast
+   and device storage does not fill up; small images keep their original
+   bytes so screenshots stay sharp. */
+function handleImageFile(file){
   if(!file) return;
-  if(file.size > 2000000){ toast("That file is too large — keep it under 2 MB"); return; }
-  var reader = new FileReader();
-  reader.onload = function(){
-    loadNotes(String(reader.result || ""), file.name);
+  if(file.size > 20 * 1024 * 1024){ toast("That image is too large — keep it under 20 MB"); return; }
+  var name = file.name || "Photo";
+  function attach(dataUrl){
+    setPendingAttachment({kind:"image", name:name, dataUrl:dataUrl, size:file.size});
+    toast("Image attached — add a message or just send");
+    inputEl.focus();
+  }
+  function readOriginal(){
+    var reader = new FileReader();
+    reader.onload = function(){ attach(String(reader.result || "")); };
+    reader.onerror = function(){ toast("Could not read that image — try a JPG or PNG"); };
+    reader.readAsDataURL(file);
+  }
+  if(file.size <= 600000 && /^image\/(png|jpe?g|gif|webp)$/i.test(file.type || "")){
+    readOriginal();
+    return;
+  }
+  var url = URL.createObjectURL(file);
+  var img = new Image();
+  img.onload = function(){
+    try{
+      var maxSide = 1600;
+      var scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      attach(canvas.toDataURL("image/jpeg", 0.88));
+    }catch(e){
+      URL.revokeObjectURL(url);
+      readOriginal();
+    }
   };
-  reader.onerror = function(){ toast("Could not read that file"); };
-  reader.readAsText(file);
-});
+  img.onerror = function(){
+    URL.revokeObjectURL(url);
+    toast("Could not open that image here — try a JPG or PNG");
+  };
+  img.src = url;
+}
+function handleDocumentFile(file){
+  if(!file) return;
+  if(/^image\//i.test(file.type || "")){ handleImageFile(file); return; }
+  var isText = /\.(txt|md|text|csv|json)$/i.test(file.name || "") ||
+    /^(text\/|application\/json)/i.test(file.type || "");
+  if(isText){
+    if(file.size > 2000000){ toast("That file is too large — keep it under 2 MB"); return; }
+    var reader = new FileReader();
+    reader.onload = function(){ loadNotes(String(reader.result || ""), file.name); };
+    reader.onerror = function(){ toast("Could not read that file"); };
+    reader.readAsText(file);
+    return;
+  }
+  if(file.size > 20 * 1024 * 1024){ toast("That file is too large — keep it under 20 MB"); return; }
+  setPendingAttachment({kind:"file", name:file.name || "File", size:file.size});
+  toast("File attached — add a message or just send");
+  inputEl.focus();
+}
+function wirePicker(inputId, handler){
+  document.getElementById(inputId).addEventListener("change", function(e){
+    var file = e.target.files && e.target.files[0];
+    e.target.value = ""; /* allow picking the same file again */
+    if(file) handler(file);
+  });
+}
+wirePicker("galleryInput", handleImageFile);
+wirePicker("cameraInput", handleImageFile);
+wirePicker("fileInput", handleDocumentFile);
 document.getElementById("notesBar").addEventListener("click", function(e){
   var kind = e.target.getAttribute && e.target.getAttribute("data-notes");
   if(!kind) return;
@@ -2542,6 +2874,19 @@ document.getElementById("notesBar").addEventListener("click", function(e){
   send(kind === "summarize" ? "Summarize my notes" : kind === "quiz" ? "Quiz me from my notes" : "Make flashcards from my notes");
 });
 inputEl.addEventListener("paste", function(e){
+  var items = e.clipboardData && e.clipboardData.items;
+  if(items){
+    for(var i = 0; i < items.length; i++){
+      if(items[i].type && items[i].type.indexOf("image/") === 0){
+        var pasted = items[i].getAsFile();
+        if(pasted){
+          e.preventDefault();
+          handleImageFile(pasted);
+          return;
+        }
+      }
+    }
+  }
   var text = e.clipboardData && e.clipboardData.getData("text");
   if(text && text.trim().split(/\s+/).length >= 60){
     e.preventDefault();
