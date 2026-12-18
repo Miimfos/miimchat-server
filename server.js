@@ -32,7 +32,7 @@ on it, continue, or add references, complete the whole task from the
 conversation context without asking anything, and include properly formatted
 references for academic work. Make reasonable assumptions and state them briefly.
 End with no question, or at most one short optional offer.
-Today's date is ${new Date().toDateString()}. You do not have live internet search, so for current news, prices, or events say so honestly instead of guessing. Match the user's language. Use clear formatting with headings, bullets and code blocks where useful.`;
+Today's date is ${new Date().toDateString()}. Use Google Search grounding for current news, sports scores, prices, and recent events; cite sources when you use them. Match the user's language. Use clear formatting with headings, bullets and code blocks where useful.`;
 
 async function callAI(messages) {
   if (GEMINI_API_KEY) {
@@ -45,7 +45,7 @@ async function callAI(messages) {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
             body: JSON.stringify({
-              systemInstruction: { parts: [{ text: SYSTEM() }] },
+              systemInstruction: { parts: [{ text: SYSTEM() }] }, tools: [{ google_search: {} }],
               contents: messages.map((m) => ({
                 role: m.role === "assistant" ? "model" : "user",
                 parts: [{ text: m.content }],
