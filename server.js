@@ -32,9 +32,31 @@ on it, continue, or add references, complete the whole task from the
 conversation context without asking anything, and include properly formatted
 references for academic work. Make reasonable assumptions and state them briefly.
 End with no question, or at most one short optional offer.
-Today's date is ${new Date().toDateString()}. Use Google Search grounding for current news, sports scores, prices, and recent events; cite sources when you use them. Match the user's language. Use clear formatting with headings, bullets and code blocks where useful.`;
+Today's date is ${new Date().toDateString()}. When web search results are provided in the conversation, use them for current news, sports scores, prices, and recent events, and cite the sources. Match the user's language. Use clear formatting with headings, bullets and code blocks where useful.`;
+
+
+async function webSearch(query) {
+  try {
+    const res = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), { headers: { "User-Agent": "Mozilla/5.0" } });
+    const html = await res.text();
+    const results = [];
+    const re = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>(.*?)<\/a>/g;
+    let m;
+    while ((m = re.exec(html)) && results.length < 6) {
+      const clean = (t) => t.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').trim();
+      results.push(clean(m[2]) + " — " + clean(m[3]) + " (" + m[1] + ")");
+    }
+    return results.join("\n");
+  } catch { return ""; }
+}
+const CURRENT_RE = /\b(today|yesterday|tonight|latest|news|score|played|match|price|weather|current|recent|2026|who won)\b/i;
 
 async function callAI(messages) {
+  const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content || "";
+  if (CURRENT_RE.test(lastUser)) {
+    const results = await webSearch(lastUser);
+    if (results) messages = [...messages, { role: "user", content: "Web search results for the question above:\n" + results + "\nAnswer using these results and cite sources." }];
+  }
   if (GEMINI_API_KEY) {
     const models = AI_MODEL ? [AI_MODEL] : ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
     for (const model of models) {
@@ -45,7 +67,7 @@ async function callAI(messages) {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
             body: JSON.stringify({
-              systemInstruction: { parts: [{ text: SYSTEM() }] }, tools: [{ googleSearch: {} }],
+              systemInstruction: { parts: [{ text: SYSTEM() }] },
               contents: messages.map((m) => ({
                 role: m.role === "assistant" ? "model" : "user",
                 parts: [{ text: m.content }],
