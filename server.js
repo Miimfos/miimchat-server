@@ -5,7 +5,7 @@ import cors from "cors";
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: "12mb" }));
+app.use(express.json({ limit: "8mb" }));
 app.use(express.static("public"));
 app.use(express.static("."));
 
@@ -152,4 +152,7 @@ app.post("/webhook", async (req, res) => {
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true, ai: Boolean(GEMINI_API_KEY || GROQ_API_KEY || OPENAI_API_KEY) }));
+process.on("uncaughtException", (err) => console.error("Uncaught exception (kept alive):", err));
+process.on("unhandledRejection", (err) => console.error("Unhandled rejection (kept alive):", err));
+app.use((err, _req, res, _next) => { console.error("Request error:", err.message); if (!res.headersSent) res.status(500).json({ error: "Miimchat hit a problem. Please try again." }); });
 app.listen(PORT, () => console.log(`Miimchat backend listening on ${PORT}`));
