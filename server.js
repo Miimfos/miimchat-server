@@ -5,7 +5,7 @@ import cors from "cors";
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "12mb" }));
 app.use(express.static("public"));
 app.use(express.static("."));
 
@@ -51,7 +51,7 @@ async function webSearch(query) {
 }
 const CURRENT_RE = /\b(today|yesterday|tonight|latest|news|score|played|match|price|weather|current|recent|2026|who won)\b/i;
 
-async function callAI(messages) {
+async function callAI(messages, imageDataUrl) {
   const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content || "";
   if (CURRENT_RE.test(lastUser)) {
     const results = await webSearch(lastUser);
@@ -68,10 +68,14 @@ async function callAI(messages) {
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: SYSTEM() }] },
-              contents: messages.map((m) => ({
-                role: m.role === "assistant" ? "model" : "user",
-                parts: [{ text: m.content }],
-              })),
+              contents: messages.map((m, i) => {
+                const parts = [{ text: m.content }];
+                if (imageDataUrl && i === messages.length - 1) {
+                  const match = /^data:([^;]+);base64,(.+)$/.exec(imageDataUrl);
+                  if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+                }
+                return { role: m.role === "assistant" ? "model" : "user", parts };
+              }),
             }),
           }
         );
@@ -107,7 +111,17 @@ app.post("/api/chat", async (req, res) => {
   try {
     const messages = (req.body?.messages || []).slice(-20);
     if (!messages.length) return res.status(400).json({ error: "No messages provided." });
-    const reply = await callAI(messages);
+    const lastText = messages[messages.length - 1]?.content || "";
+    if (/\b(generate|create|draw|make|design)\b[^.]*\b(image|picture|logo|artwork|illustration|photo)\b/i.test(lastText) || /generate a similar image/i.test(lastText)) {
+      let prompt = lastText;
+      if (req.body?.image) {
+        const desc = await callAI([{ role: "user", content: "Describe this image in detail as an image generation prompt: subject, style, colors, composition, text. Output only the prompt." }], req.body.image);
+        if (desc && !desc.startsWith("Sorry")) prompt = desc + " Create a similar original image based on this description. User request: " + lastText;
+      }
+      const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=1024&height=1024&nologo=true&seed=" + Math.floor(Math.random()*999999);
+      return res.json({ reply: "Here is your generated image:\n\n![Generated image](" + url + ")\n\nTell me what to change and I will generate another version." });
+    }
+    const reply = await callAI(messages, req.body?.image);
     res.json({ reply });
   } catch (err) {
     console.error(err);
