@@ -1712,7 +1712,85 @@ function codingReply(q){
       followups:["3D art help","Help with coding","Ask anything"]};
   }
   if(/html|website|web page|css/.test(s)){
-    return {text:"A minimal web page to start from:\n\n```html\n<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My Page</title>\n  <style>\n    body { font-family: sans-serif; background:#0b1230; color:#eef2ff;\n           display:grid; place-items:center; min-height:100vh; margin:0; }\n    button { background:#6366f1; color:white; border:none;\n             padding:12px 24px; border-radius:999px; cursor:pointer; }\n  </style>\n</head>\n<body>\n  <main>\n    <h1>Hello, world 👋</h1>\n    <button onclick=\"this.textContent='It works!'\">Click me</button>\n  </main>\n</body>\n</html>\n```\n\nSave it as `index.html` and open it in a browser. Want me to add a form, a gallery, or a dark-mode toggle?",
+    return {text:"A minimal web page to start from:\n\n```html\n<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>My Page</title>\n  <style>\n    body { font-family: sans-serif; background:#0b1230; color:#eef2ff;\n           display:grid; place-items:center; min-height:100vh; margin:0; }\n    button { background:#6366f1; color:white; border:none;\n             padding:12px 24px; border-radius:999px; cursor:pointer; }\n  </style>\n</head>\n<body>\n  <main>\n    <h1>Hello, world 👋</h1>\n    <button onclick=\"this.textContent='It works!'\">Click me</button>\n  </main>\n<!-- Miimchat auth overlay: inject before </body> in index.html.
+     Fill the two placeholders with Michael's Supabase Project URL + anon key. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<div id="authOverlay" hidden style="position:fixed;inset:0;z-index:60;background:#212121;display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit">
+  <form id="authForm" style="width:100%;max-width:360px;color:#ececec;text-align:center">
+    <div style="font-size:28px;font-weight:600;margin-bottom:6px">Miimchat</div>
+    <p id="authSub" style="color:#b4b4b4;margin:0 0 22px">Log in to continue</p>
+    <input id="authEmail" type="email" required placeholder="Email address" autocomplete="email"
+      style="width:100%;box-sizing:border-box;padding:13px 16px;margin-bottom:12px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-size:16px">
+    <input id="authPass" type="password" required minlength="6" placeholder="Password" autocomplete="current-password"
+      style="width:100%;box-sizing:border-box;padding:13px 16px;margin-bottom:12px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-size:16px">
+    <button id="authSubmit" type="submit"
+      style="width:100%;padding:13px;border:0;border-radius:999px;background:#ececec;color:#212121;font-size:16px;font-weight:600;cursor:pointer">Log in</button>
+    <p id="authMsg" role="status" style="min-height:20px;color:#f0a35e;font-size:14px;margin:12px 0 0"></p>
+    <p style="color:#b4b4b4;font-size:14px;margin:14px 0 0">
+      <span id="authSwitchText">Don't have an account?</span>
+      <a href="#" id="authSwitch" style="color:#ececec">Sign up</a>
+    </p>
+    <p style="margin:10px 0 0"><a href="#" id="authGuest" style="color:#b4b4b4;font-size:14px">Continue as guest</a></p>
+    <p style="margin:8px 0 0"><a href="#" id="authForgot" style="color:#b4b4b4;font-size:14px">Forgot password?</a></p>
+  </form>
+</div>
+<script>
+(function(){
+  var SUPABASE_URL = "https://silvhbjabfhwotuxyudm.supabase.co";
+  var SUPABASE_ANON_KEY = "sb_publishable_HM4_hgBuU1hQjLAUYztCmw_AAiVALBI";
+  if (SUPABASE_URL.indexOf("PASTE_") === 0) return; // not wired yet: guest mode only
+  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.miimchatSupabase = sb;
+  var overlay = document.getElementById("authOverlay");
+  var mode = "login";
+  var msg = document.getElementById("authMsg");
+  function show(){ overlay.hidden = false; }
+  function hide(){ overlay.hidden = true; }
+  sb.auth.getSession().then(function(r){
+    if (!r.data.session && !sessionStorage.getItem("miimchatGuest")) show();
+  });
+  sb.auth.onAuthStateChange(function(_e, session){ if (session) hide(); });
+  document.getElementById("authSwitch").addEventListener("click", function(e){
+    e.preventDefault();
+    mode = mode === "login" ? "signup" : "login";
+    document.getElementById("authSubmit").textContent = mode === "login" ? "Log in" : "Sign up";
+    document.getElementById("authSub").textContent = mode === "login" ? "Log in to continue" : "Create your account";
+    document.getElementById("authSwitchText").textContent = mode === "login" ? "Don't have an account?" : "Already have an account?";
+    this.textContent = mode === "login" ? "Sign up" : "Log in";
+    msg.textContent = "";
+  });
+  document.getElementById("authGuest").addEventListener("click", function(e){
+    e.preventDefault(); sessionStorage.setItem("miimchatGuest", "1"); hide();
+  });
+  document.getElementById("authForgot").addEventListener("click", function(e){
+    e.preventDefault();
+    var email = document.getElementById("authEmail").value.trim();
+    if (!email) { msg.textContent = "Type your email first, then tap Forgot password."; return; }
+    sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin }).then(function(r){
+      msg.textContent = r.error ? r.error.message : "Password reset link sent to your email.";
+    });
+  });
+  document.getElementById("authForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var email = document.getElementById("authEmail").value.trim();
+    var password = document.getElementById("authPass").value;
+    msg.textContent = "Please wait…";
+    var call = mode === "login"
+      ? sb.auth.signInWithPassword({ email: email, password: password })
+      : sb.auth.signUp({ email: email, password: password });
+    call.then(function(r){
+      if (r.error) { msg.textContent = r.error.message; return; }
+      if (mode === "signup" && !r.data.session) {
+        msg.textContent = "Account created. Check your email to confirm, then log in.";
+        return;
+      }
+      hide();
+    });
+  });
+})();
+</script>
+
+</body>\n</html>\n```\n\nSave it as `index.html` and open it in a browser. Want me to add a form, a gallery, or a dark-mode toggle?",
       followups:["Help with coding","Explain APIs simply","Brainstorm ideas"]};
   }
   if(/python/.test(s)){
@@ -2768,5 +2846,83 @@ function respond(raw){
   }
 })();
 </script>
+<!-- Miimchat auth overlay: inject before </body> in index.html.
+     Fill the two placeholders with Michael's Supabase Project URL + anon key. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<div id="authOverlay" hidden style="position:fixed;inset:0;z-index:60;background:#212121;display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit">
+  <form id="authForm" style="width:100%;max-width:360px;color:#ececec;text-align:center">
+    <div style="font-size:28px;font-weight:600;margin-bottom:6px">Miimchat</div>
+    <p id="authSub" style="color:#b4b4b4;margin:0 0 22px">Log in to continue</p>
+    <input id="authEmail" type="email" required placeholder="Email address" autocomplete="email"
+      style="width:100%;box-sizing:border-box;padding:13px 16px;margin-bottom:12px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-size:16px">
+    <input id="authPass" type="password" required minlength="6" placeholder="Password" autocomplete="current-password"
+      style="width:100%;box-sizing:border-box;padding:13px 16px;margin-bottom:12px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-size:16px">
+    <button id="authSubmit" type="submit"
+      style="width:100%;padding:13px;border:0;border-radius:999px;background:#ececec;color:#212121;font-size:16px;font-weight:600;cursor:pointer">Log in</button>
+    <p id="authMsg" role="status" style="min-height:20px;color:#f0a35e;font-size:14px;margin:12px 0 0"></p>
+    <p style="color:#b4b4b4;font-size:14px;margin:14px 0 0">
+      <span id="authSwitchText">Don't have an account?</span>
+      <a href="#" id="authSwitch" style="color:#ececec">Sign up</a>
+    </p>
+    <p style="margin:10px 0 0"><a href="#" id="authGuest" style="color:#b4b4b4;font-size:14px">Continue as guest</a></p>
+    <p style="margin:8px 0 0"><a href="#" id="authForgot" style="color:#b4b4b4;font-size:14px">Forgot password?</a></p>
+  </form>
+</div>
+<script>
+(function(){
+  var SUPABASE_URL = "https://silvhbjabfhwotuxyudm.supabase.co";
+  var SUPABASE_ANON_KEY = "sb_publishable_HM4_hgBuU1hQjLAUYztCmw_AAiVALBI";
+  if (SUPABASE_URL.indexOf("PASTE_") === 0) return; // not wired yet: guest mode only
+  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.miimchatSupabase = sb;
+  var overlay = document.getElementById("authOverlay");
+  var mode = "login";
+  var msg = document.getElementById("authMsg");
+  function show(){ overlay.hidden = false; }
+  function hide(){ overlay.hidden = true; }
+  sb.auth.getSession().then(function(r){
+    if (!r.data.session && !sessionStorage.getItem("miimchatGuest")) show();
+  });
+  sb.auth.onAuthStateChange(function(_e, session){ if (session) hide(); });
+  document.getElementById("authSwitch").addEventListener("click", function(e){
+    e.preventDefault();
+    mode = mode === "login" ? "signup" : "login";
+    document.getElementById("authSubmit").textContent = mode === "login" ? "Log in" : "Sign up";
+    document.getElementById("authSub").textContent = mode === "login" ? "Log in to continue" : "Create your account";
+    document.getElementById("authSwitchText").textContent = mode === "login" ? "Don't have an account?" : "Already have an account?";
+    this.textContent = mode === "login" ? "Sign up" : "Log in";
+    msg.textContent = "";
+  });
+  document.getElementById("authGuest").addEventListener("click", function(e){
+    e.preventDefault(); sessionStorage.setItem("miimchatGuest", "1"); hide();
+  });
+  document.getElementById("authForgot").addEventListener("click", function(e){
+    e.preventDefault();
+    var email = document.getElementById("authEmail").value.trim();
+    if (!email) { msg.textContent = "Type your email first, then tap Forgot password."; return; }
+    sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin }).then(function(r){
+      msg.textContent = r.error ? r.error.message : "Password reset link sent to your email.";
+    });
+  });
+  document.getElementById("authForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var email = document.getElementById("authEmail").value.trim();
+    var password = document.getElementById("authPass").value;
+    msg.textContent = "Please wait…";
+    var call = mode === "login"
+      ? sb.auth.signInWithPassword({ email: email, password: password })
+      : sb.auth.signUp({ email: email, password: password });
+    call.then(function(r){
+      if (r.error) { msg.textContent = r.error.message; return; }
+      if (mode === "signup" && !r.data.session) {
+        msg.textContent = "Account created. Check your email to confirm, then log in.";
+        return;
+      }
+      hide();
+    });
+  });
+})();
+</script>
+
 </body>
 </html>
