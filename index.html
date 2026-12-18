@@ -2781,7 +2781,7 @@ function respond(raw){
       style="width:100%;box-sizing:border-box;padding:13px 16px;margin-bottom:12px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-size:16px">
     <button id="authSubmit" type="submit"
       style="width:100%;padding:13px;border:0;border-radius:999px;background:#ececec;color:#212121;font-size:16px;font-weight:600;cursor:pointer">Log in</button>
-    <button type="button" id="authGoogle" style="width:100%;padding:13px;margin-top:12px;border:1px solid #4d4d4d;border-radius:999px;background:#2f2f2f;color:#ececec;font-size:16px;font-weight:600;cursor:pointer">Continue with Google</button><p id="authMsg" role="status" style="min-height:20px;color:#f0a35e;font-size:14px;margin:12px 0 0"></p>
+    <p id="authMsg" role="status" style="min-height:20px;color:#f0a35e;font-size:14px;margin:12px 0 0"></p>
     <p style="color:#b4b4b4;font-size:14px;margin:14px 0 0">
       <span id="authSwitchText">Don't have an account?</span>
       <a href="#" id="authSwitch" style="color:#ececec">Sign up</a>
@@ -2819,11 +2819,6 @@ function respond(raw){
   }
   document.getElementById("authTabLogin").addEventListener("click",function(){setMode("login");});
   document.getElementById("authTabSignup").addEventListener("click",function(){setMode("signup");});
-  document.getElementById("authGoogle").addEventListener("click",function(){
-    sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin}}).then(function(r){
-      if(r.error) msg.textContent=r.error.message;
-    });
-  });
   document.getElementById("authSwitch").addEventListener("click", function(e){
     e.preventDefault();
     mode = mode === "login" ? "signup" : "login";
