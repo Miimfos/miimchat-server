@@ -1718,7 +1718,7 @@ function codingReply(q){
 <div id="authOverlay" hidden style="position:fixed;inset:0;z-index:60;background:#212121;display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit">
   <form id="authForm" style="width:100%;max-width:360px;color:#ececec;text-align:center">
     <div style="font-size:28px;font-weight:600;margin-bottom:6px">Miimchat</div>
-    <p id="authSub" style="color:#b4b4b4;margin:0 0 22px">Log in to continue</p>
+    <p id="authSub" style="color:#b4b4b4;margin:0 0 22px">Log in to continue</p><div style="display:flex;gap:8px;margin-bottom:16px"><button type="button" id="authTabLogin" style="flex:1;padding:10px;border-radius:999px;border:1px solid #4d4d4d;background:#ececec;color:#212121;font-weight:600">Log in</button><button type="button" id="authTabSignup" style="flex:1;padding:10px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-weight:600">Sign up</button></div>
     <input id="authEmail" type="email" required placeholder="Email address" autocomplete="email"
       style="width:100%;box-sizing:border-box;padding:13px 16px;margin-bottom:12px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-size:16px">
     <input id="authPass" type="password" required minlength="6" placeholder="Password" autocomplete="current-password"
@@ -1750,6 +1750,19 @@ function codingReply(q){
     if (!r.data.session && !sessionStorage.getItem("miimchatGuest")) show();
   });
   sb.auth.onAuthStateChange(function(_e, session){ if (session) hide(); });
+  function setMode(m){ mode=m;
+    document.getElementById("authSubmit").textContent = mode === "login" ? "Log in" : "Sign up";
+    document.getElementById("authSub").textContent = mode === "login" ? "Log in to continue" : "Create your account";
+    document.getElementById("authSwitchText").textContent = mode === "login" ? "Don't have an account?" : "Already have an account?";
+    document.getElementById("authSwitch").textContent = mode === "login" ? "Sign up" : "Log in";
+    document.getElementById("authTabLogin").style.background = mode==="login" ? "#ececec" : "#2f2f2f";
+    document.getElementById("authTabLogin").style.color = mode==="login" ? "#212121" : "#ececec";
+    document.getElementById("authTabSignup").style.background = mode==="signup" ? "#ececec" : "#2f2f2f";
+    document.getElementById("authTabSignup").style.color = mode==="signup" ? "#212121" : "#ececec";
+    msg.textContent = "";
+  }
+  document.getElementById("authTabLogin").addEventListener("click", function(){ setMode("login"); });
+  document.getElementById("authTabSignup").addEventListener("click", function(){ setMode("signup"); });
   document.getElementById("authSwitch").addEventListener("click", function(e){
     e.preventDefault();
     mode = mode === "login" ? "signup" : "login";
@@ -2852,7 +2865,7 @@ function respond(raw){
 <div id="authOverlay" hidden style="position:fixed;inset:0;z-index:60;background:#212121;display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit">
   <form id="authForm" style="width:100%;max-width:360px;color:#ececec;text-align:center">
     <div style="font-size:28px;font-weight:600;margin-bottom:6px">Miimchat</div>
-    <p id="authSub" style="color:#b4b4b4;margin:0 0 22px">Log in to continue</p>
+    <p id="authSub" style="color:#b4b4b4;margin:0 0 22px">Log in to continue</p><div style="display:flex;gap:8px;margin-bottom:16px"><button type="button" id="authTabLogin" style="flex:1;padding:10px;border-radius:999px;border:1px solid #4d4d4d;background:#ececec;color:#212121;font-weight:600">Log in</button><button type="button" id="authTabSignup" style="flex:1;padding:10px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-weight:600">Sign up</button></div>
     <input id="authEmail" type="email" required placeholder="Email address" autocomplete="email"
       style="width:100%;box-sizing:border-box;padding:13px 16px;margin-bottom:12px;border-radius:999px;border:1px solid #4d4d4d;background:#2f2f2f;color:#ececec;font-size:16px">
     <input id="authPass" type="password" required minlength="6" placeholder="Password" autocomplete="current-password"
@@ -2884,6 +2897,19 @@ function respond(raw){
     if (!r.data.session && !sessionStorage.getItem("miimchatGuest")) show();
   });
   sb.auth.onAuthStateChange(function(_e, session){ if (session) hide(); });
+  function setMode(m){ mode=m;
+    document.getElementById("authSubmit").textContent = mode === "login" ? "Log in" : "Sign up";
+    document.getElementById("authSub").textContent = mode === "login" ? "Log in to continue" : "Create your account";
+    document.getElementById("authSwitchText").textContent = mode === "login" ? "Don't have an account?" : "Already have an account?";
+    document.getElementById("authSwitch").textContent = mode === "login" ? "Sign up" : "Log in";
+    document.getElementById("authTabLogin").style.background = mode==="login" ? "#ececec" : "#2f2f2f";
+    document.getElementById("authTabLogin").style.color = mode==="login" ? "#212121" : "#ececec";
+    document.getElementById("authTabSignup").style.background = mode==="signup" ? "#ececec" : "#2f2f2f";
+    document.getElementById("authTabSignup").style.color = mode==="signup" ? "#212121" : "#ececec";
+    msg.textContent = "";
+  }
+  document.getElementById("authTabLogin").addEventListener("click", function(){ setMode("login"); });
+  document.getElementById("authTabSignup").addEventListener("click", function(){ setMode("signup"); });
   document.getElementById("authSwitch").addEventListener("click", function(e){
     e.preventDefault();
     mode = mode === "login" ? "signup" : "login";
