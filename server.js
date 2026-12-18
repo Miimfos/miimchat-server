@@ -113,13 +113,7 @@ app.post("/api/chat", async (req, res) => {
     if (!messages.length) return res.status(400).json({ error: "No messages provided." });
     const lastText = messages[messages.length - 1]?.content || "";
     if (/\b(generate|create|draw|make|design)\b[^.]*\b(image|picture|logo|artwork|illustration|photo)\b/i.test(lastText) || /generate a similar image/i.test(lastText)) {
-      let prompt = lastText;
-      if (req.body?.image) {
-        const desc = await callAI([{ role: "user", content: "Describe this image in detail as an image generation prompt: subject, style, colors, composition, text. Output only the prompt." }], req.body.image);
-        if (desc && !desc.startsWith("Sorry")) prompt = desc + " Create a similar original image based on this description. User request: " + lastText;
-      }
-      const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=1024&height=1024&nologo=true&seed=" + Math.floor(Math.random()*999999);
-      return res.json({ reply: "Here is your generated image:\n\n![Generated image](" + url + ")\n\nTell me what to change and I will generate another version." });
+      return res.json({ reply: "Image generation is turned off for now. I can still view and describe images, videos, and files you send, and I can write a detailed prompt for the image you want." });
     }
     const reply = await callAI(messages, req.body?.image);
     res.json({ reply });
