@@ -20,7 +20,7 @@ const {
   PORT = 3000,
 } = process.env;
 
-const SYSTEM = `You are Miimchat, a friendly general AI assistant created by Miimfos.
+const SYSTEM = () => `You are Miimchat, a friendly general AI assistant created by Miimfos.
 You work like ChatGPT: answer first, directly and helpfully, for any subject:
 studies, final year projects, assignments, essays, research, coding, writing,
 business, science, maths, languages, and everyday questions.
@@ -32,7 +32,7 @@ on it, continue, or add references, complete the whole task from the
 conversation context without asking anything, and include properly formatted
 references for academic work. Make reasonable assumptions and state them briefly.
 End with no question, or at most one short optional offer.
-Match the user's language. Use clear formatting with headings, bullets and code blocks where useful.`;
+Today's date is ${new Date().toDateString()}. You do not have live internet search, so for current news, prices, or events say so honestly instead of guessing. Match the user's language. Use clear formatting with headings, bullets and code blocks where useful.`;
 
 async function callAI(messages) {
   if (GEMINI_API_KEY) {
@@ -45,7 +45,7 @@ async function callAI(messages) {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
             body: JSON.stringify({
-              systemInstruction: { parts: [{ text: SYSTEM }] },
+              systemInstruction: { parts: [{ text: SYSTEM() }] },
               contents: messages.map((m) => ({
                 role: m.role === "assistant" ? "model" : "user",
                 parts: [{ text: m.content }],
@@ -72,7 +72,7 @@ async function callAI(messages) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: SYSTEM }, ...messages] }),
+      body: JSON.stringify({ model, messages: [{ role: "system", content: SYSTEM() }, ...messages] }),
     });
     const data = await res.json();
     return data?.choices?.[0]?.message?.content || "Sorry, I could not generate a reply. Please try again.";
