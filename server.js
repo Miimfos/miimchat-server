@@ -45,7 +45,7 @@ async function callAI(messages) {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
             body: JSON.stringify({
-              systemInstruction: { parts: [{ text: SYSTEM() }] }, tools: [{ google_search: {} }],
+              systemInstruction: { parts: [{ text: SYSTEM() }] }, tools: [{ googleSearch: {} }],
               contents: messages.map((m) => ({
                 role: m.role === "assistant" ? "model" : "user",
                 parts: [{ text: m.content }],
